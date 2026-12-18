@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+ xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+ xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+ xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+ xmlns:uap7="http://schemas.microsoft.com/appx/manifest/uap/windows10/7"
+ xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+ IgnorableNamespaces="uap uap3 uap5 uap7 rescap">
+  <Identity Name="Touseef4002.iPadCommandCenter" Publisher="CN=iPad Command Center" Version="0.1.0.0" ProcessorArchitecture="x64"/>
+  <Properties>
+    <DisplayName>iPad Command Center</DisplayName>
+    <PublisherDisplayName>Touseef4002</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22621.0" MaxVersionTested="10.0.26100.0"/>
+  </Dependencies>
+  <Resources><Resource Language="en-us"/></Resources>
+  <Applications>
+    <Application Id="CommandCenter" Executable="CommandCenter.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="iPad Command Center" Description="Pair a tablet to control this PC"
+        BackgroundColor="transparent" Square150x150Logo="Assets\Large.png" Square44x44Logo="Assets\Small.png"/>
+      <Extensions>
+        <uap5:Extension Category="windows.startupTask" Executable="CommandCenter.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:StartupTask TaskId="CommandCenterStartup" Enabled="false" DisplayName="iPad Command Center"/>
+        </uap5:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <uap3:Capability Name="userNotificationListener"/>
+    <uap7:Capability Name="globalMediaControl"/>
+    <rescap:Capability Name="runFullTrust"/>
+  </Capabilities>
+</Package>

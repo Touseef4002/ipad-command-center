@@ -2,9 +2,6 @@ using Microsoft.Win32;
 using QRCoder;
 using System.Runtime.InteropServices;
 using System.Diagnostics;
-using Windows.Media.Control;
-using Windows.UI.Notifications.Management;
-using NAudio.CoreAudioApi;
 
 namespace CommandCenter;
 
@@ -45,12 +42,13 @@ sealed partial class Tray : ApplicationContext
     readonly Settings settings;
     readonly Server server;
     readonly WebApplication app;
+    volatile bool locked;
 
     public Tray(Settings config)
     {
         settings = config;
         _ = ui.Handle;
-        server = new(settings, settings.Save, Program.Unlocked,
+        server = new(settings, settings.Save, () => !locked && Program.Unlocked(),
             (key, code) => ui.BeginInvoke(() => Confirm(key, code)));
         app = server.Build();
         app.StartAsync().GetAwaiter().GetResult();
@@ -70,8 +68,13 @@ sealed partial class Tray : ApplicationContext
             else if (MessageBox.Show("Disconnect the paired browser and forget its key?", "Revoke access",
                 MessageBoxButtons.YesNo) == DialogResult.Yes) server.Revoke();
         });
+        menu.Items.Add("Recent actions", null, (_,_) => Diagnostics());
+        var startup = new ToolStripMenuItem("Start at sign-in");
+        startup.Click += (_,_) => Startup(startup,true);
+        menu.Items.Add(startup);
+        Startup(startup,false);
         menu.Items.Add("Exit", null, (_,_) => ExitThread());
-        icon = new NotifyIcon { Text = "iPad Command Center", Icon = SystemIcons.Application,
+        icon = new NotifyIcon { Text = "iPad Command Center", Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? SystemIcons.Application,
             ContextMenuStrip = menu, Visible = true };
         icon.DoubleClick += (_,_) => Connect();
         SystemEvents.SessionSwitch += SessionChanged;
@@ -80,8 +83,14 @@ sealed partial class Tray : ApplicationContext
 
     void SessionChanged(object sender, SessionSwitchEventArgs e)
     {
+        if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect
+            or SessionSwitchReason.RemoteConnect) locked = false;
         if (e.Reason is SessionSwitchReason.SessionLock or SessionSwitchReason.RemoteDisconnect
-            or SessionSwitchReason.ConsoleDisconnect) server.Pause(server.Paused);
+            or SessionSwitchReason.ConsoleDisconnect)
+        {
+            locked = true;
+            server.Pause(server.Paused);
+        }
     }
 
     static Form Window(string title, int height) => new() {

@@ -60,10 +60,17 @@ function render() {
     if (action === 'cpu' || action === 'ram') {
       const readout = elem('strong',$(action+'Value').textContent || '–')
       readout.dataset.stat = action
-      tile.append(readout)
+      const graph = $(action).parentNode.cloneNode(true)
+      const line = graph.querySelector('path')
+      line.removeAttribute('id')
+      line.dataset.graph = action
+      line.setAttribute('d',$(action).getAttribute('d') || '')
+      tile.append(readout,graph)
     } else tile.append(icon(action === 'setup' ? 'plus' : action === 'macro' ? 'play' : action))
     tile.append(elem('span',label))
-    if (action === 'setup') tile.append(elem('small','Set up'))
+    const sub = {music:$('title').textContent,mixer:$('device').textContent,setup:'Set up',
+      bell:$('bell').dataset.count ? $('bell').dataset.count+' active' : 'View inbox'}
+    if (sub[action]) tile.append(elem('small',sub[action]))
     return tile
   }))
 }

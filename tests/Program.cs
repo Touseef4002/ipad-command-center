@@ -12,6 +12,27 @@ static void Check(bool value, string label)
     if (!value) throw new Exception(label);
     Console.WriteLine("PASS " + label);
 }
+if (args.Contains("--browser"))
+{
+    var settings = new Settings();
+    string? challenge = null;
+    var fixture = new Server(settings, () => {}, () => true, (key, code) => {
+        challenge = key;
+        Console.WriteLine(code);
+    });
+    await using var web = fixture.Build(0);
+    await web.StartAsync();
+    settings.Origin = web.Urls.Single();
+    Console.WriteLine(settings.Origin);
+    var answer = await Console.In.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(30));
+    if (challenge == null || answer != "approve") throw new InvalidOperationException();
+    fixture.Decide(challenge,true);
+    await Console.In.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(60));
+    fixture.Revoke();
+    await web.StopAsync();
+    return;
+}
+var measure = args.Contains("--measure");
 var now = DateTimeOffset.UtcNow;
 var config = new Settings();
 var pair = new Pairing(config, () => {}, () => now);
@@ -27,6 +48,8 @@ Check(!config.Valid([new("Test","mint",[new("Bad","arbitrary-path")])]),"unappro
 Check(!config.Valid([new("Test","mint",[new("Bad","macro",[new("wait",25),new("wait",10)])])]),"wait budget");
 Check(!config.Valid([new("Test","mint",[new("Bad","macro",Enumerable.Repeat(new Step("wait",1),9).ToArray())])]),"eight step limit");
 Check(!Actions.Valid(new("Link","Link","file:///C:/","")),"link scheme");
+var groups = Mixer.Group(new() {{"missing","Offline"}}, [("a","A",21),("a","A",55),("b","B",37)]);
+Check(groups.Length==3 && groups[0].Value==null && groups[1].Value==55 && groups[1].Count==2 && groups[2].Value==37,"per-app grouping and offline pins");
 var codeKey = "";
 var server = new Server(config, () => {}, () => true, (key,_) => codeKey = key);
 await using var app = server.Build(0);
@@ -37,6 +60,8 @@ var jar = new CookieContainer();
 using var client = new HttpClient(new HttpClientHandler { CookieContainer = jar }) { BaseAddress = new(url) };
 Task<HttpResponseMessage> Post(string path) => client.PostAsync(path, null);
 Check((await Post("/pair")).StatusCode == HttpStatusCode.Forbidden, "missing origin denied");
+Check((await client.GetStringAsync("/")).Contains("Command Center") &&
+    (await client.GetAsync("/app.js")).IsSuccessStatusCode,"browser assets served");
 client.DefaultRequestHeaders.Add("Origin",url);
 Check((await Post("/status")).StatusCode == HttpStatusCode.Unauthorized, "unknown browser denied");
 var request = JsonDocument.Parse(await (await Post("/pair")).Content.ReadAsStringAsync());
@@ -49,7 +74,7 @@ Check(claim.IsSuccessStatusCode && (await Post("/claim")).StatusCode == HttpStat
 using var ws = new ClientWebSocket();
 ws.Options.SetRequestHeader("Cookie",claim.Headers.GetValues("Set-Cookie").Single().Split(';')[0]);
 ws.Options.SetRequestHeader("Origin",url);
-using var timeout = new CancellationTokenSource(8000);
+using var timeout = new CancellationTokenSource(measure ? 90000 : 15000);
 await ws.ConnectAsync(new Uri(url.Replace("http:", "ws:") + "/live"),timeout.Token);
 var buf = new byte[65536];
 async Task<string> Read() => Encoding.UTF8.GetString(buf,0,(await ws.ReceiveAsync(buf,timeout.Token)).Count);
@@ -77,12 +102,62 @@ await RunCommand("""{"id":3,"action":"run","revision":1}""","Layout changed");
 await RunCommand("""{"id":4,"action":"run","revision":2}""","progress");
 await RunCommand("""{"id":5,"action":"run","revision":2}""","already running");
 await RunCommand("""{"id":6,"action":"cancel"}""","Stopped or timed out");
+await RunCommand("""{"id":7,"action":"mix","value":1}""","groups");
+Check(server.History.Count > 0 && server.History.Count <= 100,"bounded diagnostic history");
+if (measure)
+{
+    await RunCommand("""{"id":8,"action":"mix","value":0}""","\"reply\":8");
+    using var process = System.Diagnostics.Process.GetCurrentProcess();
+    var cpu = process.TotalProcessorTime;
+    var clock = System.Diagnostics.Stopwatch.StartNew();
+    long bytes = 0, peak = 0;
+    var latencies = new List<double>();
+    while (clock.Elapsed.TotalSeconds < 30)
+    {
+        await ws.SendAsync("""{"action":"ping"}"""u8.ToArray(),WebSocketMessageType.Text,true,timeout.Token);
+        var packet = await Read();
+        bytes += Encoding.UTF8.GetByteCount(packet);
+        process.Refresh();
+        peak = Math.Max(peak,process.WorkingSet64);
+    }
+    var time = clock.Elapsed.TotalSeconds;
+    Console.WriteLine($"Connected test process {time:F1}s: CPU {(process.TotalProcessorTime-cpu).TotalSeconds/time/Environment.ProcessorCount*100:F3}%, peak RS {peak/1048576d:F1} MiB, incoming {bytes/time:F0} B/s");
+    for (int id=9;id<=108;id++)
+    {
+        var payload = JsonSerializer.SerializeToUtf8Bytes(new { id, action="inbox", value=0 });
+        var tick = clock.Elapsed.TotalMilliseconds;
+        await ws.SendAsync(payload,WebSocketMessageType.Text,true,timeout.Token);
+        while (!(await Read()).Contains("\"reply\":"+id+",")) {}
+        latencies.Add(clock.Elapsed.TotalMilliseconds - tick);
+    }
+    Console.WriteLine($"Loopback close-inbox commands p95 {latencies.Order().ElementAt(94):F2} ms");
+    Check(server.History.Count<=100,"history capacity");
+}
 server.Revoke();
 try { while (ws.State == WebSocketState.Open) await Read(); }
 catch(WebSocketException) {}
 Check(ws.State != WebSocketState.Open && config.Device == null,"revoked browser dropped");
 await app.StopAsync();
 
+if (args.Contains("--tray"))
+{
+    var thread = new Thread(() => {
+        using var tray = new Tray(new Settings { Device = Pairing.Digest(Guid.NewGuid().ToString()) });
+        using var timer = new System.Windows.Forms.Timer { Interval = 1000 };
+        timer.Tick += async (_,_) => {
+            timer.Stop();
+            using var viewer = new HttpClient();
+            Check((await viewer.GetStringAsync(Server.Local)).Contains("Command Center"),"WinForms tray startup");
+            tray.ExitThread();
+        };
+        timer.Start();
+        System.Windows.Forms.Application.Run(tray);
+    });
+    thread.SetApartmentState(ApartmentState.STA);
+    thread.IsBackground = true;
+    thread.Start();
+    Check(thread.Join(12000),"clean tray shutdown");
+}
 if (args.Contains("--probe"))
 {
     Console.WriteLine("Input desktop accessible: " + CommandCenter.Program.Unlocked());
@@ -97,4 +172,46 @@ if (args.Contains("--probe"))
     } catch(Exception e) { Console.WriteLine("Media unavailable: " + e.GetType().Name); }
     try { Console.WriteLine("Notification permission: " + UserNotificationListener.Current.GetAccessStatus()); }
     catch(Exception e) { Console.WriteLine("Notification access needs package check: " + e.GetType().Name); }
+}
+
+if (args.Contains("--audio"))
+{
+    var path = Environment.ProcessPath!;
+    Check(Path.GetFileName(path).Equals("Checks.exe",StringComparison.OrdinalIgnoreCase),"test app owns the audio session");
+    using var devices = new MMDeviceEnumerator();
+    using var output = devices.GetDefaultAudioEndpoint(DataFlow.Render,Role.Multimedia);
+    using var sound = new NAudio.Wave.WasapiOut(output,AudioClientShareMode.Shared,true,100);
+    sound.Init(new NAudio.Wave.SilenceProvider(output.AudioClient.MixFormat));
+    sound.Play();
+    await Task.Delay(500);
+    var ownId = Pairing.Digest(path.ToUpperInvariant());
+    int? level = null;
+    int generation = 0;
+    using var mixer = new Mixer(packet => {
+        var root = JsonSerializer.SerializeToElement(packet,JsonSerializerOptions.Web);
+        if (!root.TryGetProperty("groups",out var groups)) return;
+        generation = root.GetProperty("generation").GetInt32();
+        foreach (var group in groups.EnumerateArray())
+            if (group.GetProperty("id").GetString() == ownId)
+                level = group.GetProperty("value").GetInt32();
+    }) { Visible = true };
+    mixer.Start();
+    mixer.Refresh();
+    var options = new Settings();
+    mixer.AppLevels(options);
+    Check(level != null,"isolated silent session found");
+    var before = level!.Value;
+    try
+    {
+        mixer.AppLevels(options,generation,ownId,35);
+        Check(level == 35,"only test session set and read back at 35%");
+        mixer.AppLevels(options,generation,ownId,null,()=>{});
+        Check(options.Pins.ContainsKey(ownId),"pin active session");
+    }
+    finally
+    {
+        mixer.AppLevels(options,generation,ownId,before);
+        Check(level==before,"test session restored");
+        sound.Stop();
+    }
 }

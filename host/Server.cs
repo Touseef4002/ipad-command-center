@@ -66,7 +66,7 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
             var headers = ctx.Response.Headers;
             headers.CacheControl = "no-store";
             headers.ContentSecurityPolicy = "default-src 'self'; connect-src 'self' " +
-                origin.Replace("http", "ws", StringComparison.OrdinalIgnoreCase) +
+                "ws" + origin[4..] +
                 "; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'none'";
             headers.XContentTypeOptions = "nosniff";
             if (req.Host.Value != new Uri(origin).Authority ||
@@ -199,8 +199,19 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
                     if (cmd.Id <= last) { Send(new { reply = cmd.Id, error = "Duplicate request" }); continue; }
                     last = cmd.Id;
                 }
-                try { await Dispatch(cmd); }
-                catch (Exception) { Send(new { reply = cmd.Id, error = "Action unavailable" }); }
+                long start = Environment.TickCount64;
+                try
+                {
+                    await Dispatch(cmd);
+                    if (cmd.Action is "mute" or "volume" or "level" or "pin" or "next" or "previous"
+                        or "play" or "pause" or "seek" or "save" or "cancel")
+                        host.Record(cmd.Action,start,"Dispatched");
+                }
+                catch (Exception e)
+                {
+                    host.Record("request",start,"Rejected");
+                    Send(new { reply = cmd.Id, error = e is ActionFailure ? e.Message : "Action unavailable" });
+                }
             }
         }
 
@@ -218,6 +229,11 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
                 {
                     if (!Enabled || Environment.TickCount64 - heartbeat > 6000) return;
                     mixer?.Refresh();
+                    if (mixer?.Visible == true)
+                    {
+                        try { mixer.AppLevels(host.Config); }
+                        catch { Send(new { groups = Array.Empty<object>(), unavailable = true }); }
+                    }
                     Send(new { sample = telemetry.Sample() });
                 }
                 if (round == 0)
@@ -246,7 +262,7 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
         }
 
         record Command(long Id, string Action, int Value, int Generation, int Revision,
-            int Profile, int Index, Profile[]? Profiles);
+            int Profile, int Index, Profile[]? Profiles, string? App);
         async Task Dispatch(Command cmd)
         {
             Task? media = null;
@@ -264,6 +280,14 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
                         break;
                     case "volume" or "mute" when mixer != null:
                         mixer.Set(cmd.Generation,cmd.Value,cmd.Action == "mute");
+                        break;
+                    case "mix" when mixer != null:
+                        mixer.Visible = cmd.Value == 1;
+                        mixer.ReleaseChannels();
+                        break;
+                    case "level" or "pin" when mixer?.Visible == true && cmd.App is { Length: 64 }:
+                        mixer.AppLevels(host.Config, cmd.Generation, cmd.App,
+                            cmd.Action == "pin" ? null : cmd.Value, host.SaveSettings);
                         break;
                     case "inbox":
                         inbox.Open = cmd.Value == 1;

@@ -45,6 +45,7 @@ export function show(page) {
     $(id).hidden = id !== page
     btn.setAttribute('aria-pressed',id === page)
   }
+  if (!$('desk').hidden) send('mix',{value:Number(page === 'mixer')})
   chart()
 }
 for (const btn of document.querySelectorAll('[data-page]')) {
@@ -105,6 +106,7 @@ $('play').onclick = () => media(music.playing ? 'pause' : 'play')
 function renderMusic() {
   $('title').textContent = music?.title || (music?.source ? music.source : 'No active player')
   $('artist').textContent = music?.artist || (music?.selected === -2 ? 'Player disconnected' : 'Media controls')
+  for (const note of document.querySelectorAll('[data-action=music] small')) note.textContent = $('title').textContent
   $('play').replaceChildren(icon(music?.playing ? 'pause':'play'))
   $('play').setAttribute('aria-label',music?.playing ? 'Pause':'Play')
   for (const id of ['previous','next','play']) $(id).disabled = !music?.[id === 'play' && music?.playing ? 'pause' : id]
@@ -137,6 +139,7 @@ function renderMusic() {
 $('track').onclick = () => { openPanel('music','Now playing'); renderMusic() }
 function renderAudio() {
   $('device').textContent = audio?.device || 'No audio output'
+  for (const note of document.querySelectorAll('[data-action=mixer] small')) note.textContent = $('device').textContent
   $('mute').disabled = !audio?.available
   $('mute').replaceChildren(icon(audio?.mute ? 'mute':'volume'))
   $('mute').setAttribute('aria-pressed',!!audio?.mute)
@@ -144,7 +147,7 @@ function renderAudio() {
     slider.disabled = !audio?.available
     if (!slider.matches(':active')) slider.value = audio?.level ?? 0
   }
-  for (const out of document.querySelectorAll('.level')) out.textContent = audio?.available ? audio.level+'%' : '–'
+  for (const out of document.querySelectorAll('.master + .level')) out.textContent = audio?.available ? audio.level+'%' : '–'
 }
 $('mute').onclick = () => send('mute',{generation:audio.generation,value:Number(!audio.mute)})
 export function fader(slider,apply) {
@@ -167,7 +170,8 @@ function chart() {
     const value = get(current)
     $(key+'Value').textContent = value == null ? '–' : Math.round(value)+'%'
     for (const readout of document.querySelectorAll('[data-stat="'+key+'"]')) readout.textContent = $(key+'Value').textContent
-    if ($(key).closest('[hidden]')) continue
+    const lines = document.querySelectorAll('[data-graph="'+key+'"]')
+    if ($(key).closest('[hidden]') && (!lines.length || $('deck').hidden)) continue
     $(key+'Text').textContent = cpu ? 'Total processor use' : (current.used/1024).toFixed(1)+' of '+(current.total/1024).toFixed(1)+' GB'
     let end = -Infinity
     const d = samples.map(s => {
@@ -177,6 +181,7 @@ function chart() {
       return (line?'L':'M')+(59+s.at-current.at)*10+' '+(101-get(s))
     }).join(' ')
     $(key).setAttribute('d',d)
+    if (!$('deck').hidden) for (const line of lines) line.setAttribute('d',d)
   }
 }
 function build() {
@@ -190,13 +195,53 @@ function build() {
     $('system').append(card)
   }
 }
+function renderGroups(data) {
+  const list = $('apps')
+  if (data.generation !== audio?.generation && !data.unavailable) return
+  if (!data.groups.length) {
+    list.replaceChildren(elem('p',data.unavailable ? 'App volumes unavailable' : 'Play audio in an app to see it here.'))
+    return
+  }
+  const rows = data.groups.map(group => {
+    const id = 'group-' + group.id
+    let row = $(id)
+    if (!row) {
+      row = elem('article',null,'fader')
+      row.id = id
+      const slider = elem('input')
+      slider.type = 'range'
+      slider.setAttribute('aria-label',group.name+' volume')
+      row.append(elem('b',group.name),slider,elem('output',null,'level'),elem('button'))
+    }
+    const pin = row.querySelector('button')
+    const slider = row.querySelector('input')
+    const opts = {app:group.id,generation:data.generation}
+    slider.disabled = group.value == null
+    if (!slider.matches(':active')) slider.value = group.value ?? 0
+    row.querySelector('output').textContent = group.value == null ? 'Off' : group.value+'%'
+    pin.textContent = group.pinned ? 'Unpin' : 'Pin'
+    pin.setAttribute('aria-label',pin.textContent+' '+group.name)
+    pin.onclick = () => send('pin',opts)
+    if (!slider.oninput) fader(slider,value => send('level',{...opts,value}))
+    return row
+  })
+  if (list.children.length !== rows.length || rows.some((row,i) => list.children[i] !== row)) list.replaceChildren(...rows)
+}
 export function update(data) {
+  if (data.synced && !$('mixer').hidden) send('mix',{value:1})
+  if (data.groups) renderGroups(data)
   if (data.music) { music = data.music; renderMusic() }
-  if (data.audio) { audio = data.audio; renderAudio() }
+  if (data.audio) {
+    if (audio?.generation !== data.audio.generation) $('apps').replaceChildren()
+    audio = data.audio
+    renderAudio()
+  }
   if (data.volume && audio?.generation === data.volume.generation) { Object.assign(audio,data.volume); renderAudio() }
   if (data.inbox) {
     inbox = data.inbox
     $('bell').dataset.count = inbox.items?.length || ''
+    for (const note of document.querySelectorAll('[data-action=bell] small'))
+      note.textContent = inbox.items?.length ? inbox.items.length+' active' : 'View inbox'
     renderInbox()
   }
   if (data.sample) {
@@ -207,6 +252,7 @@ export function update(data) {
 }
 export function reset() {
   $('modal').close()
+  $('apps').replaceChildren()
   samples = []
   audio = music = inbox = null
   filter = ''

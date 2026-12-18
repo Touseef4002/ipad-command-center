@@ -38,7 +38,7 @@ nav button {display:flex;align-items:center;gap:9px;padding:0 7px;color:var(--so
 nav svg {width:19px}
 nav [aria-pressed=true] {color:var(--mint);border-color:currentColor}
 section {flex:1}
-#deck {grid-auto-rows:minmax(112px,1fr);align-content:start}
+#deck {grid-auto-rows:minmax(138px,1fr);align-content:start}
 #deck:has(.tile:last-child:nth-child(-n+4)) {grid-auto-rows:minmax(140px,24vh)}
 @media (max-width:760px) {#desk {height:100svh} section {overflow-y:auto;min-height:0} footer {position:static;flex-shrink:0} .panel svg {height:12vh}}
 .tile {padding:clamp(14px,2vw,28px);display:flex;flex-direction:column;align-items:start;justify-content:space-between;text-align:left;font-size:clamp(16px,1.8vw,22px);border-radius:20px;gap:16px;overflow-wrap:anywhere;min-width:0}
@@ -96,7 +96,17 @@ article small {display:block;margin:4px 0}
 .tile[data-action=bell],.tile[data-action=calculator] {--tile:#ffc285}
 .tile[data-action=music] {--tile:#ffa0bd}
 .tile[data-action=setup] {border:1px dashed #515864;background:#191b20;gap:4px}
-.tile small {font-size:13px}
+.tile > span {margin-top:auto}
+.tile small {font-size:14px;font-weight:400;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:-10px}
+.tile[data-action=setup] small {margin-top:0}
+.tile:has(strong) {gap:8px}
+.tile svg:has([data-graph]) {width:100%;height:44px;flex:1;min-height:16px;max-height:80px;stroke-width:2.5}
+.tile path[data-graph] {vector-effect:non-scaling-stroke}
+#desk {height:calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:0}
+header,nav,footer {flex-shrink:0}
+section {overflow-y:auto;min-height:0}
+.tile {min-height:138px}
+@media (max-height:780px){.tile{padding:14px;gap:10px}.tile small{margin-top:-6px}.tile svg{height:28px;width:28px}}
 .tile strong {font-size:clamp(26px,3.6vw,52px);letter-spacing:-1px;line-height:1;color:var(--tile,var(--mint))}
 #running {position:fixed;left:50%;transform:translateX(-50%);top:15px;border-radius:15px;padding:5px 8px 5px 18px;background:#2c333c;display:flex;align-items:center;gap:12px;box-shadow:0 12px 26px #0005}
 .editor {width:min(800px,96vw)}
@@ -113,3 +123,7 @@ article small {display:block;margin:4px 0}
 #details h3 {margin:8px 0}
 #saveError {color:#ffc08f}
 @media(max-width:600px){.layout{grid-template-columns:repeat(2,minmax(0,1fr))}nav button{padding:0 4px}nav svg{display:none}#deck{gap:9px}}
+
+.fader b {width:22%;overflow-wrap:anywhere}
+.fader button {min-width:80px}
+@media (max-width:600px){.fader {flex-wrap:wrap} .fader b {width:100%}}

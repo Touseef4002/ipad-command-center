@@ -43,6 +43,7 @@ sealed partial class Mixer(Action<object> send) : IMMNotificationClient, IDispos
     public void Start() => devices.RegisterEndpointNotificationCallback(this);
     void Detach()
     {
+        ReleaseChannels();
         if (output == null) return;
         try { output.AudioEndpointVolume.OnVolumeNotification -= VolumeChanged; }
         catch (COMException) { }
@@ -83,9 +84,11 @@ sealed partial class Mixer(Action<object> send) : IMMNotificationClient, IDispos
     {
         if (version != generation || changed || output == null || value is < 0 or > 100)
             throw new InvalidOperationException();
-        if (mute) output.AudioEndpointVolume.Mute = value == 1;
-        else output.AudioEndpointVolume.MasterVolumeLevelScalar = value / 100f;
-        Publish();
+        if (mute && value > 1) throw new InvalidOperationException();
+        var endpoint = output.AudioEndpointVolume;
+        if (mute) endpoint.Mute = value == 1;
+        else endpoint.MasterVolumeLevelScalar = value / 100f;
+        send(new { volume = new { generation, level = (int)Math.Round(endpoint.MasterVolumeLevelScalar * 100), mute = endpoint.Mute } });
     }
 
     public bool SetAndVerify(int value)

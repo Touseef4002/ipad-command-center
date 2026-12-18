@@ -8,6 +8,7 @@
 <title>Command Center</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/mark.svg">
+<link rel="apple-touch-icon" href="/touch.png">
 <link rel="stylesheet" href="/ui.css">
 <script type="module" src="/app.js"></script>
 </head>
@@ -37,6 +38,8 @@
     <div class="panel"><h2 id="device">No audio output</h2>
       <label class="fader">Master <input type="range" class="master"><output class="level"></output></label>
     </div>
+    <h3>App volume</h3>
+    <small>Pin up to six apps. Each slider shows the loudest session and adjusts all sessions for that app.</small>
     <div id="apps"></div>
   </section>
   <section id="system" hidden></section>

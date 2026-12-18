@@ -1,8 +1,35 @@
 # Handoff
 
-## M2 · Profiles and routines
+## Current state · M3 implementation, pre-release
 
-Release checks passed through M2 including host approval, macro bounds, stale revision, double-start and cancel. Edge with synthetic data exercised the Coding template, editor, routine save payload, inbox and responsive views. Windows probes were read-only. Unverified on real hardware: iPad connection and sleep, app dispatch and focus races, notification delivery and audio changes. Next M3 covers per-app sessions, distribution, startup, diagnostics and measurements.
+Baseline 2e7d31d includes the original PRD and both plan formats. M0 a20ba13 introduced the host and pairing. M1 ec8e325 added audio, metrics and notifications. M2 31008be added profiles, approved desktop actions and bounded routines. M3 adds app sessions and pins, startup, activity history and Windows packaging. See git log for the latest build. No public release or installation has been performed.
+
+## Local environment
+
+Windows 11 x64, .NET 10.0.405 SDK under the ignored .local/dotnet directory, Node 22 and Edge. To use that SDK from the repository root:
+
+```powershell
+$env:DOTNET_ROOT=(Resolve-Path .local/dotnet).Path
+$env:PATH="$env:DOTNET_ROOT;$env:PATH"
+$env:DOTNET_CLI_HOME=(Resolve-Path .local).Path
+$env:NUGET_PACKAGES="$env:DOTNET_CLI_HOME\packages"
+```
+
+Fresh clones can use a normal .NET 10 SDK. Follow README for run, build and test commands. Keep preview on loopback until private HTTPS is configured. The tray is the only approval surface.
+
+## Verified
+
+- Release build, Windows input-desktop, audio, media and permission probes, tray start and stop, pairing expiration, approval, socket authorization, revocation, duplicate and stale revision rejection, profile validation, macro bounds and cancellation.
+- A silent WASAPI session belonging to Checks.exe was detected, set to 35%, read back, pinned in memory and restored. No master volume or other user app volumes changed.
+- Edge with the actual host and an isolated test approval exercised pairing, inbox, mixer, profile save, wait routine cancellation, reconnect and layout widths 320-1180. The test never approves a real user's device.
+- A 31-second loopback sample of the combined test client and server saw 0.247% average total CPU and 92.7 MiB peak overall working set, about 64 incoming payload bytes/s and 0.34 ms p95 for 100 close-inbox acknowledgements. Short local measurements cannot stand in for the PRD’s 15-minute private-working-set or Wi-Fi gates.
+- Unsigned MSIX validated by MakeAppx. No current-user code-signing certificate available. NuGet reported no known vulnerable dependencies at check time.
+
+## Next work in order
+
+1. On the actual private HTTPS origin test QR pairing and revocation in iPad Safari and Home Screen mode. Prove Calculator, music and keyboard volume feedback. Test Wi-Fi loss, lock, wake, app focus and rapid commands. Verify no input reaches a wrong window. This is a release blocker.
+2. With explicit local consent test notification filtering, removal, privacy and permission revocation, plus multiple media sessions and headset replacement mid-drag. Test sign-in toggle, backup, signed install, upgrade and uninstall on a clean account.
+3. Measure the PRD timing, reliability, CPU and RAM gates with the actual iPad. Record deviations. Resolve failures before calling P0 released. The first planned post-launch extension is wallpaper and optional keyboard RGB. Other P1/P2 items remain planned, including activity integrations, automatic profiles and OBS.
 
 ## Resume here
 

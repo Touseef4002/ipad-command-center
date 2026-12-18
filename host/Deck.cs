@@ -104,6 +104,7 @@ sealed partial class Server
 
         async Task ExecuteSteps(Command cmd, Tile tile, CancellationTokenSource active)
         {
+            var started = Environment.TickCount64;
             var steps = tile.Steps ?? [new Step(tile.Action)];
             int index = 0;
             var ct = active.Token;
@@ -134,6 +135,7 @@ sealed partial class Server
             {
                 lock (host.Gate)
                 {
+                    host.Record(tile.Action, started, failure == null ? outcome : "Stopped");
                     routine = null;
                     active.Dispose();
                     Send(new { reply = cmd.Id, finished = true, result = outcome,

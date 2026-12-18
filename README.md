@@ -30,3 +30,35 @@ After pairing, choose **Notifications** on the Windows tray menu and **Load apps
 In the tray, open **Approved actions** to add an executable and optional project folder, a folder, an HTTPS destination, or an application-specific shortcut. Only approve trusted software. The built-in Browser tile opens Bing and Downloads uses the Windows known folder.
 
 Choose **Edit** on the tablet to manage profiles and actions. Templates show Set up until bound. Reorder by drag or the move controls. Assign Custom routine and add up to eight steps. Save, then tap the tile. Cancel stops later steps without undoing completed work. Removing a PC binding resets dependent tiles.
+
+## Mixer and startup
+
+Open Mixer while an app is playing. Sessions for the same executable are grouped. The displayed value is the highest session level. Adjusting it sets all matching sessions to the same value. Pin up to six apps. Pins remain visible when inactive. Changing output devices refreshes the list.
+
+The tray also offers optional **Start at sign-in** and **Recent actions**. Startup is off by default. Remove startup registration before moving a portable build. History is local to this run. **Clear history** empties it immediately.
+
+## Build and check
+
+The host requires Windows 11 x64 build 22621 or newer. A framework-dependent publish needs the x64 .NET 10 Desktop and ASP.NET Core runtimes. The development SDK provides both for local development.
+
+```powershell
+dotnet build tests -c Release
+dotnet run --project tests -c Release -- --probe --tray --measure
+dotnet run --project tests -c Release -- --audio
+dotnet publish host -c Release -r win-x64 --self-contained false -o artifacts/portable
+./packaging/Build.ps1
+```
+
+The optional audio check plays silence and adjusts only the test application's audio session, then restores it. The tray check briefly binds the normal loopback port. Close any existing host first. The measurement option samples the in-process server and test client for about 30 seconds. It does not certify real iPad performance.
+
+For browser checks, install Node 22+ and Edge. After building tests, run:
+
+```powershell
+npm install --prefix .local --ignore-scripts playwright-core
+$env:NODE_PATH=(Resolve-Path .local/node_modules).Path
+node tests/browser.cjs
+```
+
+The package script downloads the Windows SDK build tools with NuGet. Its default MSIX is unsigned for validation. For installation, supply a trusted code-signing certificate from CurrentUser/My using `-CertificateThumbprint` and a four-part `-Version`. Use the same signing identity for upgrades. Never commit certificates or settings.
+
+**Preview status.** The first release still needs signed installation and device testing. See [HANDOFF](HANDOFF.md) for the checklist and [third-party notices](THIRD-PARTY.txt) for library credits.
