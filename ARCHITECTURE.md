@@ -17,3 +17,11 @@ A pending 90-second code also has a random 256-bit browser challenge. PC approva
 Native WebSocket and browser modules replace SignalR and React to avoid browser libraries, a Node build and additional transports. One current connection, monotonic IDs scoped to that socket, bounded frames (16 KiB), an ordered 32-message outbox and a heartbeat replace replay queues. Each reconnect starts fresh. Visibility loss clears the dashboard. A silent link is disabled after 4.5 seconds on the client and expired after six seconds on the host. Network loss cannot be known instantly.
 
 Use one atomic settings file in the user's LocalApplicationData/iPadCommandCenter directory. One writer and one paired controller make a database unnecessary. Write a sibling temporary file before replacement. Keep live state out of the file. Startup fails closed for malformed JSON. Use SQLite if concurrent writers or queryable histories become necessary.
+
+## M1 · Live data
+
+Each authorized connection owns its own Windows listeners. Telemetry uses GetSystemTimes deltas and GlobalMemoryStatusEx once per second. The client holds a timestamped 60-second window and leaves gaps for missed samples. A fresh connection starts empty. Only visible charts update. Audio uses NAudio.Wasapi for endpoint selection and callbacks. A device generation blocks stale slider writes. The browser sends at most 20 intermediate changes per second plus the release value.
+
+Music observes Windows global media session and property events. Commands target the selected session and generation, with capability checks. Session loss disables a pinned target. The one-second loop coalesces media and notification changes. The notification listener checks permission, filters by Windows app ID and transmits only current allowed rows. Loading senders and approving previews happen on the PC. An open panel refreshes every five seconds to recover missed changes. Permission checks repeat even with the panel closed. Data stays in memory. No cloud service or push worker is used.
+
+System fonts, inline SVG paths and CSS keep the dashboard dependency-free. It has no third-party scripts or external fonts. Authenticated state never enters browser storage. HTML and static modules are currently no-store to avoid mixed client versions on upgrades.

@@ -61,6 +61,8 @@ sealed class Pairing(Settings settings, Action persist, Func<DateTimeOffset> now
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         var previous = settings.Device;
         settings.Device = Digest(token);
+        settings.Sources = [];
+        settings.Preview = false;
         try { persist(); }
         catch { settings.Device = previous; throw; }
         return token;

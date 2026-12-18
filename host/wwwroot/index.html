@@ -22,10 +22,30 @@
 </main>
 <main id="desk" hidden>
   <header><img src="mark.svg" alt="" width="38" height="38">
-    <div><h1 id="pc"></h1><span class="live">Connected</span></div>
+    <div class="host"><h1 id="pc"></h1><span class="live">Connected</span></div>
+    <select id="profiles" aria-label="Profile"><option>Everyday</option></select>
+    <button id="bell" aria-label="Notifications" class="square"></button>
   </header>
-  <section id="deck"><button class="tile" id="calculator">Calculator</button></section>
+  <nav aria-label="Dashboard">
+    <button data-page="deck">Deck</button>
+    <button data-page="mixer">Mixer</button>
+    <button data-page="system">System</button>
+  </nav>
+  <section id="deck" aria-label="Deck"></section>
+  <section id="mixer" hidden>
+    <div class="panel"><h2 id="device">No audio output</h2>
+      <label class="fader">Master <input type="range" class="master"><output class="level"></output></label>
+    </div>
+    <div id="apps"></div>
+  </section>
+  <section id="system" hidden></section>
+  <footer>
+    <button id="track"><span id="art"></span><span><b id="title">No active player</b><small id="artist"></small></span></button>
+    <div class="transport"><button id="previous" class="square" aria-label="Previous"></button><button id="play" class="square primary"></button><button id="next" class="square" aria-label="Next"></button></div>
+    <div class="volume"><button class="square" id="mute" aria-label="Mute output"></button><input type="range" class="master" aria-label="Master volume"><output class="level"></output></div>
+  </footer>
   <output id="feedback" role="status"></output>
+  <dialog id="modal"><div class="heading"><h2 id="heading"></h2><button id="close" class="square" aria-label="Close"></button></div><div id="details"></div></dialog>
 </main>
 </body>
 </html>

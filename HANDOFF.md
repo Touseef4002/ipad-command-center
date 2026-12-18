@@ -1,8 +1,8 @@
 # Handoff
 
-## M0 · Private pairing
+## M1 · Dashboard and live controls
 
-Build and console checks passed on Windows with .NET SDK 10.0.405. Read-only probes found audio, media sessions and notification access. No real iPad, signed install, QR approval or Calculator launch has been verified. Tailscale and a signing toolchain were absent from PATH. Next build the M1 master mixer, performance history, inbox and playback before starting the editor.
+M0 and M1 implemented. Release checks pass with .NET 10.0.405. Native read-only probes report accessible audio, media and notification APIs. Tested the browser layout with synthetic state in headless Edge. Actual changes to PC audio, opening Calculator, live notifications, private iPad pairing, signing and sleep recovery still need hardware checks. M2 is profiles, local action approval and safe macros. M3 adds per-app audio and packaging.
 
 ## Resume here
 

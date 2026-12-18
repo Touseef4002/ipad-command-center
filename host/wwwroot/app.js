@@ -1,4 +1,4 @@
-const $ = id => document.getElementById(id)
+function $(id) { return document.getElementById(id) }
 let ws, retry, pulse, last, serial = 0, attempts = 0, pending = new Set()
 const post = (path, headers) => fetch('/' + path,{method:'POST',headers,signal:AbortSignal.timeout(6000)})
 function standby(message, pair = false) {
@@ -17,6 +17,7 @@ function disconnect(message, reconnect = true) {
     ws.close()
     ws = null
   }
+  reset()
   $('pc').textContent = ''
   $('feedback').textContent = pending.size ? 'Result unconfirmed' : ''
   pending.clear()
@@ -43,12 +44,15 @@ async function connect() {
       if (data.hello) {
         attempts = serial = 0
         $('pc').textContent = data.hello
+      }
+      if (data.synced) {
         $('pair').hidden = true
         $('desk').hidden = false
       }
+      update(data)
       if (data.reply) {
         pending.delete(data.reply)
-        $('feedback').textContent = data.error || data.result || ''
+        if (data.error || data.result) notice(data.error || data.result)
       }
     }
     pulse = setInterval(() => {
@@ -82,7 +86,8 @@ function send(action, args = {}) {
   pending.add(id)
   ws.send(JSON.stringify({id, action, ...args}))
 }
-$('calculator').onclick = () => send('calculator')
+import {update,reset,notice} from './dashboard.js'
+export {send,$}
 document.addEventListener('visibilitychange',() => {
   if (document.hidden) disconnect('Suspended',false)
   else connect()

@@ -49,6 +49,10 @@ await ws.ConnectAsync(new Uri(url.Replace("http:", "ws:") + "/live"),timeout.Tok
 var buf = new byte[65536];
 async Task<string> Read() => Encoding.UTF8.GetString(buf,0,(await ws.ReceiveAsync(buf,timeout.Token)).Count);
 Check((await Read()).Contains("hello"),"snapshot over authenticated WebSocket");
+var received = "";
+while (!received.Contains("synced")) received += await Read();
+Check(received.Contains("sample") && received.Contains("audio") && received.Contains("inbox"),"sync includes metrics, audio and opt-in inbox");
+Check(received.Contains("Choose apps"),"inbox disabled by default");
 for (var i=0; i<2; i++)
 {
     await ws.SendAsync("""{"id":1,"action":"unknown"}"""u8.ToArray(),WebSocketMessageType.Text,true,timeout.Token);

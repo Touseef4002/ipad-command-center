@@ -8,6 +8,7 @@ namespace CommandCenter;
 sealed partial class Server(Settings settings, Action save, Func<bool> unlocked, Action<string,string> prompt)
 {
     public const string Local = "http://127.0.0.1:48731";
+    internal Settings Config => settings;
     public readonly object Gate = new();
     readonly Pairing pairing = new(settings, save, () => DateTimeOffset.UtcNow);
     bool paused;
@@ -148,7 +149,13 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
         static readonly JsonSerializerOptions json = new(JsonSerializerDefaults.Web);
         CancellationToken Token => stop.Token;
         public void Stop() => stop.Cancel();
-        public void Dispose() => stop.Dispose();
+        public void Dispose()
+        {
+            mixer?.Dispose();
+            inbox?.Dispose();
+            music?.Dispose();
+            stop.Dispose();
+        }
         bool Enabled => !Token.IsCancellationRequested && host.Ready && host.current == this;
         long last;
         long heartbeat = Environment.TickCount64;
@@ -197,38 +204,75 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
             }
         }
 
+        readonly Telemetry telemetry = new();
+        Music music = null!;
+        Inbox inbox = null!;
+        Mixer? mixer;
         async Task Watch()
         {
-            while (true)
+            var round = 0;
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+            do
             {
-                await Task.Delay(1000, Token);
                 lock (host.Gate)
                 {
                     if (!Enabled || Environment.TickCount64 - heartbeat > 6000) return;
-                    Send(new { tick = true });
+                    mixer?.Refresh();
+                    Send(new { sample = telemetry.Sample() });
                 }
-            }
+                if (round == 0)
+                {
+                    try { await music.Start(); } catch { }
+                }
+                try { await music.Refresh(); }
+                catch { Send(new { music = new { players = Array.Empty<string>() } }); }
+                await inbox.Refresh(round % 5 == 0);
+                if (round++ == 0) Send(new { synced = true });
+            } while (await timer.WaitForNextTickAsync(Token));
         }
 
         public async Task Run()
         {
             Send(new { hello = Environment.MachineName });
+            music = new(Send);
+            inbox = new(host.Config,Send);
+            try { mixer = new(Send); mixer.Start(); }
+            catch { Send(new { audio = new { available = false } }); }
             var tasks = new[] { Output(), Input(), Watch() };
             await Task.WhenAny(tasks);
             Stop();
             await Task.WhenAll(tasks);
         }
 
-        record Command(long Id, string Action);
-        Task Dispatch(Command cmd)
+        record Command(long Id, string Action, int Value, int Generation);
+        async Task Dispatch(Command cmd)
         {
+            Task? media = null;
+            string result = "";
             lock (host.Gate)
             {
-                if (!Enabled || cmd.Action != "calculator") throw new InvalidOperationException();
-                System.Diagnostics.Process.Start(Path.Combine(Environment.SystemDirectory, "calc.exe"))?.Dispose();
-                Send(new { reply = cmd.Id, result = "Calculator dispatched" });
+                if (!Enabled) return;
+                switch (cmd.Action)
+                {
+                    case "calculator":
+                        System.Diagnostics.Process.Start(Path.Combine(Environment.SystemDirectory, "calc.exe"))?.Dispose();
+                        result = "Calculator dispatched";
+                        break;
+                    case "volume" or "mute" when mixer != null:
+                        mixer.Set(cmd.Generation,cmd.Value,cmd.Action == "mute");
+                        break;
+                    case "inbox":
+                        inbox.Open = cmd.Value == 1;
+                        if (inbox.Open) inbox.Resync();
+                        break;
+                    case "previous" or "play" or "pause" or "next" or "seek" or "shuffle" or "repeat" or "player":
+                        media = music.Execute(cmd.Action,cmd.Generation,cmd.Value);
+                        break;
+                    default: throw new InvalidOperationException();
+                }
             }
-            return Task.CompletedTask;
+            if (media != null) await media.WaitAsync(TimeSpan.FromSeconds(3),Token);
+            Send(new { reply = cmd.Id, result });
         }
     }
 }

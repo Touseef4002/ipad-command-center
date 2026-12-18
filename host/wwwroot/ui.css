@@ -24,3 +24,66 @@ header h1 {font-size:18px}
 .tile {min-height:112px}
 #feedback {padding:10px;display:block;text-align:center}
 @media(max-width:700px){#deck{grid-template-columns:repeat(2,1fr)}}
+
+svg {width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#desk {min-height:100svh;display:flex;flex-direction:column;gap:20px}
+.host {flex:1;min-width:0}
+.host h1,footer b,footer small {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.square {position:relative;width:48px;padding:0;display:grid;place-items:center;flex:none}
+#bell:not([data-count=""]):after {content:attr(data-count);position:absolute;top:-5px;right:-5px;padding:2px 6px;background:var(--mint);color:#10281e;border-radius:12px;font-size:12px}
+nav,.heading,.fader,footer,.transport,.volume,#track {display:flex;align-items:center;gap:10px}
+nav {border-bottom:1px solid #2b303a;gap:18px}
+nav button,.transport button:not(.primary),#track,#mute {background:transparent;border:0}
+nav button {display:flex;align-items:center;gap:9px;padding:0 7px;color:var(--soft);border-radius:0;border-bottom:3px solid transparent}
+nav svg {width:19px}
+nav [aria-pressed=true] {color:var(--mint);border-color:currentColor}
+section {flex:1}
+#deck {grid-auto-rows:minmax(112px,1fr);align-content:start}
+#deck:has(.tile:last-child:nth-child(-n+4)) {grid-auto-rows:minmax(140px,24vh)}
+@media (max-width:760px) {#desk {height:100svh} section {overflow-y:auto;min-height:0} footer {position:static;flex-shrink:0} .panel svg {height:12vh}}
+.tile {padding:clamp(14px,2vw,28px);display:flex;flex-direction:column;align-items:start;justify-content:space-between;text-align:left;font-size:clamp(16px,1.8vw,22px);border-radius:20px;gap:16px;overflow-wrap:anywhere;min-width:0}
+.tile svg {width:34px;height:34px;stroke-width:1.65;color:var(--tile,var(--mint))}
+.tile:hover {border-color:#ffffff44}
+.panel {padding:24px;background:var(--panel);border-radius:18px}
+h2 {margin:0;font-size:20px;letter-spacing:-.35px}
+.panel h2 {margin-bottom:16px}
+#system {display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.panel strong {font-size:44px}
+.panel p,.panel small {color:var(--soft)}
+.panel svg {display:block;width:100%;height:clamp(80px,20vh,260px);background:repeating-linear-gradient(#ffffff12 0 1px,transparent 1px 25%);margin:24px 0 12px;color:var(--mint)}
+#ram {color:#96baff}
+.panel path {vector-effect:non-scaling-stroke;stroke-width:2.5}
+footer {position:sticky;bottom:0;background:#191c22;border:1px solid #30343b;border-radius:20px;padding:12px 16px;justify-content:space-between}
+#track,.volume {width:34%;padding:0;min-width:0}
+#track {text-align:left}
+#art {width:48px;height:48px;border-radius:12px;background:#30343c;flex:none;display:grid;place-items:center;color:var(--mint)}
+#track span {min-width:0}
+#track small {font-weight:400;margin-top:3px}
+.transport .square {border-radius:50%}
+.transport svg {fill:currentColor}
+.volume {gap:5px}
+input[type=range] {flex:1;width:100%;margin:0}
+.level {font-variant-numeric:tabular-nums;text-align:right;width:49px}
+#feedback:not(:empty) {position:fixed;bottom:116px;left:50%;transform:translateX(-50%);background:#edf6f6;color:#142023;padding:12px 20px;border-radius:16px;box-shadow:0 10px 25px #0003;z-index:2}
+#feedback:empty {display:none}
+dialog {width:min(480px,95vw);background:#1a1d22;color:var(--ink);border:1px solid #3c414b;padding:22px;border-radius:22px;max-height:86svh}
+dialog::backdrop {background:#060809ac}
+.heading {justify-content:space-between;margin-bottom:20px}
+#details {display:grid;gap:10px;overflow-wrap:anywhere}
+article {padding:14px 0; border-bottom:1px solid #383e49}
+article small {display:block;margin:4px 0}
+@media (max-width:760px){
+  header,nav {gap:8px}
+  nav button {font-size:14px;gap:6px}
+  #desk {gap:14px;padding-top:14px}
+  #system {grid-template-columns:1fr}
+  footer {flex-wrap:wrap;gap:4px;padding:10px}
+  #track {width:calc(100% - 158px)}
+  .transport {gap:0}
+  .volume {width:100%}
+  #art {display:none}
+  header img {display:none}
+  #profiles {max-width:34%}
+  #feedback:not(:empty) {bottom:145px;width:80%}
+}
+@media(prefers-reduced-motion:reduce){button:active:not(:disabled){transform:none}}
