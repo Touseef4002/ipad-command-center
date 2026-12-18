@@ -1,9 +1,9 @@
 # Handoff
 
-## Current state
+## M0 · Private pairing
 
-Planning baseline. Read [the plan](docs/ipad-command-center-plan.md), [PRD](docs/PRD.md) and [architecture](ARCHITECTURE.md) before resuming. Start M0 with Windows capability checks and private pairing. No features have passed device acceptance yet.
+Build and console checks passed on Windows with .NET SDK 10.0.405. Read-only probes found audio, media sessions and notification access. No real iPad, signed install, QR approval or Calculator launch has been verified. Tailscale and a signing toolchain were absent from PATH. Next build the M1 master mixer, performance history, inbox and playback before starting the editor.
 
-## Working agreement
+## Resume here
 
-Work on main in the existing clone. Update both root documents, test and push after each milestone. Confirm the remote SHA against local HEAD. Keep private data and credentials off GitHub. Use git log to locate milestone boundaries.
+Read [architecture](ARCHITECTURE.md), [requirements](docs/PRD.md) and [plan](docs/ipad-command-center-plan.md). Run the README checks. Continue in this clone on main. After every milestone update both root docs, commit, push and verify origin/main matches HEAD. Use git log for exact milestone SHAs. Keep keys, live examples and local paths private.

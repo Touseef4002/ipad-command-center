@@ -1,0 +1,234 @@
+using System.Net;
+using System.Net.WebSockets;
+using System.Text.Json;
+using System.Threading.Channels;
+
+namespace CommandCenter;
+
+sealed partial class Server(Settings settings, Action save, Func<bool> unlocked, Action<string,string> prompt)
+{
+    public const string Local = "http://127.0.0.1:48731";
+    public readonly object Gate = new();
+    readonly Pairing pairing = new(settings, save, () => DateTimeOffset.UtcNow);
+    bool paused;
+    Session? current;
+    public bool Ready => !paused && unlocked();
+    public bool Paused { get { lock (Gate) return paused; } }
+
+    public void Decide(string key, bool allow)
+    {
+        lock (Gate) pairing.Decide(key, allow && Ready);
+    }
+
+    public void Pause(bool value)
+    {
+        lock (Gate)
+        {
+            paused = value;
+            pairing.Cancel();
+            current?.Stop();
+        }
+    }
+
+    public void Revoke(string? origin = null)
+    {
+        lock (Gate)
+        {
+            Pause(paused);
+            settings.Device = null;
+            if (origin != null) settings.Origin = origin;
+            save();
+        }
+    }
+
+    public static bool ValidOrigin(string value) => value == Local ||
+        (Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == "https"
+         && uri.GetLeftPart(UriPartial.Authority) == value && uri.UserInfo == "" && uri.Host.Length > 0);
+
+    public WebApplication Build(int port = 48731)
+    {
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions {
+            ContentRootPath = AppContext.BaseDirectory, WebRootPath = "wwwroot"
+        });
+        builder.Configuration.Sources.Clear();
+        builder.Logging.ClearProviders();
+        builder.WebHost.ConfigureKestrel(k => {
+            k.AddServerHeader = false;
+            k.Limits.MaxRequestBodySize = 1024;
+            k.Listen(IPAddress.Loopback, port);
+        });
+        var app = builder.Build();
+        app.Use(async (ctx, next) => {
+            var req = ctx.Request;
+            string origin;
+            lock (Gate) origin = settings.Origin;
+            var headers = ctx.Response.Headers;
+            headers.CacheControl = "no-store";
+            headers.ContentSecurityPolicy = "default-src 'self'; connect-src 'self' " +
+                origin.Replace("http", "ws", StringComparison.OrdinalIgnoreCase) +
+                "; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'none'";
+            headers.XContentTypeOptions = "nosniff";
+            if (req.Host.Value != new Uri(origin).Authority ||
+                ((req.Method != "GET" || req.Path.StartsWithSegments("/live")) &&
+                    req.Headers.Origin.ToString() != origin))
+            {
+                ctx.Response.StatusCode = 403;
+                return;
+            }
+            await next();
+        });
+        app.UseDefaultFiles();
+        app.UseStaticFiles();
+        app.UseWebSockets();
+        app.MapPost("/pair", () => {
+            lock (Gate)
+            {
+                if (!Ready) return Results.StatusCode(423);
+                var offer = pairing.Begin();
+                if (offer is not { } o) return Results.StatusCode(429);
+                prompt(o.key, o.code);
+                return Results.Json(new { o.code, o.key });
+            }
+        });
+        app.MapPost("/claim", (HttpContext ctx) => {
+            lock (Gate)
+            {
+                if (!Ready) return Results.StatusCode(423);
+                var token = pairing.Claim(ctx.Request.Headers["X-Challenge"].ToString());
+                if (token == null) return Results.StatusCode(410);
+                if (token.Length == 0) return Results.StatusCode(202);
+                current?.Stop();
+                ctx.Response.Cookies.Append("controller", token, new CookieOptions {
+                    HttpOnly = true, Secure = settings.Origin != Local, SameSite = SameSiteMode.Strict,
+                    MaxAge = TimeSpan.FromDays(180), Path = "/"
+                });
+                return Results.Ok();
+            }
+        });
+        app.MapPost("/status", (HttpContext ctx) => {
+            lock (Gate) return Results.StatusCode(!Authorized(ctx) ? 401 : !Ready ? 423 : 200);
+        });
+        app.MapGet("/live", Live);
+        return app;
+    }
+
+    bool Authorized(HttpContext ctx) => ctx.Request.Cookies["controller"] is { Length: 64 } key
+        && settings.Device == Pairing.Digest(key);
+
+    async Task Live(HttpContext ctx)
+    {
+        lock (Gate)
+        {
+            if (!ctx.WebSockets.IsWebSocketRequest || !Authorized(ctx) || !Ready)
+            {
+                ctx.Response.StatusCode = 403;
+                return;
+            }
+        }
+        using var socket = await ctx.WebSockets.AcceptWebSocketAsync();
+        using var session = new Session(this, socket, ctx.RequestAborted);
+        lock (Gate)
+        {
+            if (!Authorized(ctx) || !Ready) return;
+            current?.Stop();
+            current = session;
+        }
+        try { await session.Run(); }
+        catch (Exception ex) when (ex is OperationCanceledException or WebSocketException or JsonException or IOException) { }
+        finally
+        {
+            lock (Gate) if (current == session) current = null;
+        }
+    }
+
+    internal sealed partial class Session(Server host, WebSocket socket, CancellationToken aborted) : IDisposable
+    {
+        readonly CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(aborted);
+        readonly Channel<object> queue = Channel.CreateBounded<object>(32);
+        static readonly JsonSerializerOptions json = new(JsonSerializerDefaults.Web);
+        CancellationToken Token => stop.Token;
+        public void Stop() => stop.Cancel();
+        public void Dispose() => stop.Dispose();
+        bool Enabled => !Token.IsCancellationRequested && host.Ready && host.current == this;
+        long last;
+        long heartbeat = Environment.TickCount64;
+
+        void Send(object message)
+        {
+            if (!queue.Writer.TryWrite(message)) Stop();
+        }
+
+        async Task Output()
+        {
+            await foreach (var msg in queue.Reader.ReadAllAsync(Token))
+            {
+                lock (host.Gate) if (!Enabled) return;
+                await socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(msg, json),
+                    WebSocketMessageType.Text, true, Token);
+            }
+        }
+
+        async Task Input()
+        {
+            var buffer = new byte[16384];
+            while (true)
+            {
+                int count = 0;
+                ValueWebSocketReceiveResult frame;
+                do
+                {
+                    if (count == buffer.Length) return;
+                    frame = await socket.ReceiveAsync(buffer.AsMemory(count), Token);
+                    if (frame.MessageType != WebSocketMessageType.Text) return;
+                    count += frame.Count;
+                } while (!frame.EndOfMessage);
+                var cmd = JsonSerializer.Deserialize<Command>(buffer.AsSpan(0,count), json);
+                if (cmd == null) return;
+                lock (host.Gate)
+                {
+                    if (!Enabled) return;
+                    heartbeat = Environment.TickCount64;
+                    if (cmd.Action == "ping") continue;
+                    if (cmd.Id <= last) { Send(new { reply = cmd.Id, error = "Duplicate request" }); continue; }
+                    last = cmd.Id;
+                }
+                try { await Dispatch(cmd); }
+                catch (Exception) { Send(new { reply = cmd.Id, error = "Action unavailable" }); }
+            }
+        }
+
+        async Task Watch()
+        {
+            while (true)
+            {
+                await Task.Delay(1000, Token);
+                lock (host.Gate)
+                {
+                    if (!Enabled || Environment.TickCount64 - heartbeat > 6000) return;
+                    Send(new { tick = true });
+                }
+            }
+        }
+
+        public async Task Run()
+        {
+            Send(new { hello = Environment.MachineName });
+            var tasks = new[] { Output(), Input(), Watch() };
+            await Task.WhenAny(tasks);
+            Stop();
+            await Task.WhenAll(tasks);
+        }
+
+        record Command(long Id, string Action);
+        Task Dispatch(Command cmd)
+        {
+            lock (host.Gate)
+            {
+                if (!Enabled || cmd.Action != "calculator") throw new InvalidOperationException();
+                System.Diagnostics.Process.Start(Path.Combine(Environment.SystemDirectory, "calc.exe"))?.Dispose();
+                Send(new { reply = cmd.Id, result = "Calculator dispatched" });
+            }
+            return Task.CompletedTask;
+        }
+    }
+}
