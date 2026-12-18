@@ -233,7 +233,7 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
 
         public async Task Run()
         {
-            Send(new { hello = Environment.MachineName });
+            lock (host.Gate) Send(new { hello = Environment.MachineName, layout = host.Config.Layout() });
             music = new(Send);
             inbox = new(host.Config,Send);
             try { mixer = new(Send); mixer.Start(); }
@@ -241,10 +241,12 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
             var tasks = new[] { Output(), Input(), Watch() };
             await Task.WhenAny(tasks);
             Stop();
-            await Task.WhenAll(tasks);
+            try { await Task.WhenAll(tasks); }
+            finally { if (running != null) await running; }
         }
 
-        record Command(long Id, string Action, int Value, int Generation);
+        record Command(long Id, string Action, int Value, int Generation, int Revision,
+            int Profile, int Index, Profile[]? Profiles);
         async Task Dispatch(Command cmd)
         {
             Task? media = null;
@@ -254,9 +256,11 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
                 if (!Enabled) return;
                 switch (cmd.Action)
                 {
-                    case "calculator":
-                        System.Diagnostics.Process.Start(Path.Combine(Environment.SystemDirectory, "calc.exe"))?.Dispose();
-                        result = "Calculator dispatched";
+                    case "save" or "run":
+                        Deck(cmd);
+                        return;
+                    case "cancel":
+                        Deck(cmd);
                         break;
                     case "volume" or "mute" when mixer != null:
                         mixer.Set(cmd.Generation,cmd.Value,cmd.Action == "mute");

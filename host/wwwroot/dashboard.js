@@ -166,6 +166,7 @@ function chart() {
     const get = s => cpu ? s.cpu : s.total ? 100*s.used/s.total : null
     const value = get(current)
     $(key+'Value').textContent = value == null ? '–' : Math.round(value)+'%'
+    for (const readout of document.querySelectorAll('[data-stat="'+key+'"]')) readout.textContent = $(key+'Value').textContent
     if ($(key).closest('[hidden]')) continue
     $(key+'Text').textContent = cpu ? 'Total processor use' : (current.used/1024).toFixed(1)+' of '+(current.total/1024).toFixed(1)+' GB'
     let end = -Infinity
@@ -179,12 +180,6 @@ function chart() {
   }
 }
 function build() {
-  for (const [name,label] of [['calculator','Calculator'],['mixer','Open mixer'],['system','System'],['bell','Notifications']]) {
-    const btn = elem('button',null,'tile')
-    btn.append(icon(name),elem('span',label))
-    btn.onclick = () => name === 'calculator' ? send(name) : name === 'bell' ? $('bell').click() : show(name)
-    $('deck').append(btn)
-  }
   for (const key of ['cpu','ram']) {
     const card = elem('div',null,'panel')
     card.innerHTML = '<h2></h2><strong></strong><p></p><svg aria-hidden="true" viewBox="0 0 590 104" preserveAspectRatio="none"><path/></svg><small>Last 60 seconds</small>'

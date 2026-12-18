@@ -22,6 +22,11 @@ now = now.AddSeconds(91);
 Check(pair.Claim(secret) == null,"expired approval fails");
 Check(!Server.ValidOrigin("http://pc.test") && !Server.ValidOrigin("https://pc.test/abc")
     && Server.ValidOrigin("https://pc.test"), "private HTTPS origin shape");
+Check(config.Valid(config.Profiles) && !config.Valid([]),"at least one profile required");
+Check(!config.Valid([new("Test","mint",[new("Bad","arbitrary-path")])]),"unapproved actions rejected");
+Check(!config.Valid([new("Test","mint",[new("Bad","macro",[new("wait",25),new("wait",10)])])]),"wait budget");
+Check(!config.Valid([new("Test","mint",[new("Bad","macro",Enumerable.Repeat(new Step("wait",1),9).ToArray())])]),"eight step limit");
+Check(!Actions.Valid(new("Link","Link","file:///C:/","")),"link scheme");
 var codeKey = "";
 var server = new Server(config, () => {}, () => true, (key,_) => codeKey = key);
 await using var app = server.Build(0);
@@ -60,6 +65,18 @@ for (var i=0; i<2; i++)
     do {reply = await Read();} while(!reply.Contains("reply"));
     Check(reply.Contains(i==0 ? "unavailable" : "Duplicate"),i==0 ? "unknown action refused" : "duplicate refused");
 }
+async Task RunCommand(string payload,string expected)
+{
+    await ws.SendAsync(Encoding.UTF8.GetBytes(payload),WebSocketMessageType.Text,true,timeout.Token);
+    string packet;
+    do { packet = await Read(); } while (!packet.Contains(expected));
+    Check(true,expected);
+}
+await RunCommand("""{"id":2,"action":"save","revision":1,"profiles":[{"name":"Test","accent":"blue","tiles":[{"label":"Rest","action":"macro","steps":[{"action":"wait","value":5}]}]}]}""","Layout saved");
+await RunCommand("""{"id":3,"action":"run","revision":1}""","Layout changed");
+await RunCommand("""{"id":4,"action":"run","revision":2}""","progress");
+await RunCommand("""{"id":5,"action":"run","revision":2}""","already running");
+await RunCommand("""{"id":6,"action":"cancel"}""","Stopped or timed out");
 server.Revoke();
 try { while (ws.State == WebSocketState.Open) await Read(); }
 catch(WebSocketException) {}

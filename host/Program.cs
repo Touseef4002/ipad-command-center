@@ -57,6 +57,7 @@ sealed partial class Tray : ApplicationContext
         var menu = new ContextMenuStrip();
         menu.Items.Add("Connect iPad", null, (_,_) => Connect());
         menu.Items.Add("Connection settings", null, (_,_) => Configure());
+        menu.Items.Add("Approved actions", null, (_,_) => Catalog());
         menu.Items.Add("Notifications", null, (_,_) => Notifications());
         var pause = new ToolStripMenuItem("Pause controls");
         pause.Click += (_,_) => {

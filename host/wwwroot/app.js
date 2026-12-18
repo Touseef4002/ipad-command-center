@@ -17,6 +17,7 @@ function disconnect(message, reconnect = true) {
     ws.close()
     ws = null
   }
+  clearDeck()
   reset()
   $('pc').textContent = ''
   $('feedback').textContent = pending.size ? 'Result unconfirmed' : ''
@@ -50,6 +51,7 @@ async function connect() {
         $('desk').hidden = false
       }
       update(data)
+      deckUpdate(data)
       if (data.reply) {
         pending.delete(data.reply)
         if (data.error || data.result) notice(data.error || data.result)
@@ -87,6 +89,7 @@ function send(action, args = {}) {
   ws.send(JSON.stringify({id, action, ...args}))
 }
 import {update,reset,notice} from './dashboard.js'
+import {deckUpdate,clearDeck} from './deck.js'
 export {send,$}
 document.addEventListener('visibilitychange',() => {
   if (document.hidden) disconnect('Suspended',false)

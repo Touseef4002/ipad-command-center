@@ -88,6 +88,12 @@ sealed partial class Mixer(Action<object> send) : IMMNotificationClient, IDispos
         Publish();
     }
 
+    public bool SetAndVerify(int value)
+    {
+        Set(generation,value,false);
+        return Math.Abs(output!.AudioEndpointVolume.MasterVolumeLevelScalar * 100 - value) <= 1.001;
+    }
+
     void VolumeChanged(AudioVolumeNotificationData data)
     {
         if (!changed) send(new { volume = new { generation, level = (int)Math.Round(data.MasterVolume * 100), mute = data.Muted } });

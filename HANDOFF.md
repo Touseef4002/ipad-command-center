@@ -1,8 +1,8 @@
 # Handoff
 
-## M1 · Dashboard and live controls
+## M2 · Profiles and routines
 
-M0 and M1 implemented. Release checks pass with .NET 10.0.405. Native read-only probes report accessible audio, media and notification APIs. Tested the browser layout with synthetic state in headless Edge. Actual changes to PC audio, opening Calculator, live notifications, private iPad pairing, signing and sleep recovery still need hardware checks. M2 is profiles, local action approval and safe macros. M3 adds per-app audio and packaging.
+Release checks passed through M2 including host approval, macro bounds, stale revision, double-start and cancel. Edge with synthetic data exercised the Coding template, editor, routine save payload, inbox and responsive views. Windows probes were read-only. Unverified on real hardware: iPad connection and sleep, app dispatch and focus races, notification delivery and audio changes. Next M3 covers per-app sessions, distribution, startup, diagnostics and measurements.
 
 ## Resume here
 

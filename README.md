@@ -24,3 +24,9 @@ Enter the resulting HTTPS origin without a trailing slash in **Connection settin
 The media strip follows Windows. Tap the track to select a player or use supported seek, shuffle and repeat controls. System graphs cover up to one minute while connected. The Mixer follows the default multimedia endpoint. Microphone controls are excluded.
 
 After pairing, choose **Notifications** on the Windows tray menu and **Load apps**. Grant Windows access only if desired. Select senders that currently have a notification and save. Previews are off by default. Replacing the paired browser clears sharing choices. This is a read-only mirror of up to 50 current alerts. Dismissed alerts and background iPad delivery are outside its scope.
+
+## Profiles and routines
+
+In the tray, open **Approved actions** to add an executable and optional project folder, a folder, an HTTPS destination, or an application-specific shortcut. Only approve trusted software. The built-in Browser tile opens Bing and Downloads uses the Windows known folder.
+
+Choose **Edit** on the tablet to manage profiles and actions. Templates show Set up until bound. Reorder by drag or the move controls. Assign Custom routine and add up to eight steps. Save, then tap the tile. Cancel stops later steps without undoing completed work. Removing a PC binding resets dependent tiles.

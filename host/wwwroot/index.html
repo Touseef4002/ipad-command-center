@@ -30,6 +30,7 @@
     <button data-page="deck">Deck</button>
     <button data-page="mixer">Mixer</button>
     <button data-page="system">System</button>
+    <button id="edit" aria-label="Edit profiles">Edit</button>
   </nav>
   <section id="deck" aria-label="Deck"></section>
   <section id="mixer" hidden>
@@ -44,6 +45,7 @@
     <div class="transport"><button id="previous" class="square" aria-label="Previous"></button><button id="play" class="square primary"></button><button id="next" class="square" aria-label="Next"></button></div>
     <div class="volume"><button class="square" id="mute" aria-label="Mute output"></button><input type="range" class="master" aria-label="Master volume"><output class="level"></output></div>
   </footer>
+  <div id="running" hidden><output id="progress"></output><button id="cancel">Cancel</button></div>
   <output id="feedback" role="status"></output>
   <dialog id="modal"><div class="heading"><h2 id="heading"></h2><button id="close" class="square" aria-label="Close"></button></div><div id="details"></div></dialog>
 </main>
