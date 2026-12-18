@@ -1,0 +1,16 @@
+.local/
+.taste-skill/
+.vs/
+bin/
+obj/
+TestResults/
+node_modules/
+artifacts/
+*.user
+*.pfx
+*.p12
+*.key
+*.cer
+*.env
+*.log
+.DS_Store
