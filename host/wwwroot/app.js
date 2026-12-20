@@ -87,6 +87,7 @@ function send(action, args = {}) {
   const id = ++serial
   pending.add(id)
   ws.send(JSON.stringify({id, action, ...args}))
+  return id
 }
 import {update,reset,notice} from './dashboard.js'
 import {deckUpdate,clearDeck} from './deck.js'

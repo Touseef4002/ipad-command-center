@@ -57,6 +57,7 @@ sealed partial class Tray : ApplicationContext
         menu.Items.Add("Connection settings", null, (_,_) => Configure());
         menu.Items.Add("Approved actions", null, (_,_) => Catalog());
         menu.Items.Add("Notifications", null, (_,_) => Notifications());
+        menu.Items.Add("Wallpaper and keyboard", null, (_,_) => DesktopControls());
         var pause = new ToolStripMenuItem("Pause controls");
         pause.Click += (_,_) => {
             server.Pause(!server.Paused);

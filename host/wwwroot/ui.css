@@ -127,3 +127,22 @@ section {overflow-y:auto;min-height:0}
 .fader b {width:22%;overflow-wrap:anywhere}
 .fader button {min-width:80px}
 @media (max-width:600px){.fader {flex-wrap:wrap} .fader b {width:100%}}
+
+.tools {display:flex;align-items:center;justify-content:center;gap:10px;grid-column:1/-1;align-self:start}
+#sceneTools {display:grid;gap:12px;margin:0;padding:0 0 16px;min-width:0;border:none;border-bottom:1px solid #39424b}
+#sceneTools output {float:right;color:var(--mint);font-variant-numeric:tabular-nums}
+#sceneTools select {width:100%;margin-top:8px}
+#details .check {display:flex;align-items:center;gap:10px;min-height:48px}
+.check input {width:24px;margin:0}
+#details .heading {margin:0}
+.keyboardPanel {display:grid;align-content:start;gap:10px}
+.keyboardPanel small+small {border-top:1px solid #39424b;padding-top:16px}
+@media(min-width:740px){
+  #modal:has(#sceneTools){width:min(820px,94vw)}
+  #details:has(#sceneTools){grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);column-gap:30px}
+  .keyboardPanel {grid-area:1/2/4/3;border-left:1px solid #39424b;padding:6px 0 0 24px}
+  #sceneTools {padding-bottom:0;border:0}
+}
+#wallStatus {color:var(--soft);line-height:1.45}
+#system {grid-template-rows:minmax(min-content,1fr) auto}
+@media(max-width:760px){#system{grid-template-rows:auto}}

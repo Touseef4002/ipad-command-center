@@ -59,12 +59,18 @@ sealed class Pairing(Settings settings, Action persist, Func<DateTimeOffset> now
         if (!accepted) return "";
         pending = null;
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-        var previous = settings.Device;
+        var previous = (settings.Device,settings.Sources,settings.Preview,settings.AllowWallpaper,settings.KeyboardApp);
         settings.Device = Digest(token);
         settings.Sources = [];
         settings.Preview = false;
+        settings.AllowWallpaper = false;
+        settings.KeyboardApp = null;
         try { persist(); }
-        catch { settings.Device = previous; throw; }
+        catch
+        {
+            (settings.Device,settings.Sources,settings.Preview,settings.AllowWallpaper,settings.KeyboardApp) = previous;
+            throw;
+        }
         return token;
     }
 

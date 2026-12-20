@@ -262,9 +262,14 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
         }
 
         record Command(long Id, string Action, int Value, int Generation, int Revision,
-            int Profile, int Index, Profile[]? Profiles, string? App);
+            int Profile, int Index, Profile[]? Profiles, string? App, SceneOptions? Scene);
         async Task Dispatch(Command cmd)
         {
+            if (cmd.Action is "wallState" or "wallPreview" or "wallKeep" or "wallRevert" or "keyboardState" or "keyboardSet")
+            {
+                await Desktop(cmd);
+                return;
+            }
             Task? media = null;
             string result = "";
             lock (host.Gate)

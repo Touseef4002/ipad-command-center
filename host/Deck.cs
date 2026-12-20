@@ -44,7 +44,7 @@ sealed partial class Settings
                     if (wait > 30) return false;
                 }
                 else if (tile.Steps != null || (!Approved(tile.Action) &&
-                    tile.Action is not ("music" or "bell" or "mixer" or "ram" or "cpu" or "switch" or "setup"))) return false;
+                    tile.Action is not ("music" or "bell" or "mixer" or "ram" or "cpu" or "switch" or "setup" or "wallpaper"))) return false;
             }
         }
         return true;

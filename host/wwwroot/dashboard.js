@@ -1,6 +1,7 @@
 import {send,$} from './app.js'
 
 const icons = {
+  wallpaper:'M3 4h18v16H3zM3 16l6-6 5 5 3-3 4 4M16 8h.1',
   deck:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   mixer:'M5 3v5m0 5v8M12 3v11m0 5v2M19 3v2m0 5v11M2 8h6v5H2zM9 14h6v5H9zM16 5h6v5h-6z',
   system:'M2 12h5l3-9 4 18 3-9h5',
@@ -184,6 +185,7 @@ function chart() {
     if (!$('deck').hidden) for (const line of lines) line.setAttribute('d',d)
   }
 }
+let desktop
 function build() {
   for (const key of ['cpu','ram']) {
     const card = elem('div',null,'panel')
@@ -194,6 +196,16 @@ function build() {
     card.querySelector('path').id = key
     $('system').append(card)
   }
+  const wall = elem('button','Wallpaper & keyboard','tools')
+  wall.id = 'wallpaper'
+  wall.prepend(icon('wallpaper'))
+  wall.onclick = async () => {
+    try {
+      desktop ??= await import('./wallpaper.js')
+      if (!$('desk').hidden) desktop.open()
+    } catch { notice('Could not load wallpaper controls') }
+  }
+  $('system').append(wall)
 }
 function renderGroups(data) {
   const list = $('apps')
@@ -228,6 +240,7 @@ function renderGroups(data) {
   if (list.children.length !== rows.length || rows.some((row,i) => list.children[i] !== row)) list.replaceChildren(...rows)
 }
 export function update(data) {
+  if (data.reply) desktop?.reply(data)
   if (data.synced && !$('mixer').hidden) send('mix',{value:1})
   if (data.groups) renderGroups(data)
   if (data.music) { music = data.music; renderMusic() }

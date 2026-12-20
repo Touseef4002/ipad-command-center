@@ -62,3 +62,12 @@ node tests/browser.cjs
 The package script downloads the Windows SDK build tools with NuGet. Its default MSIX is unsigned for validation. For installation, supply a trusted code-signing certificate from CurrentUser/My using `-CertificateThumbprint` and a four-part `-Version`. Use the same signing identity for upgrades. Never commit certificates or settings.
 
 **Preview status.** The first release still needs signed installation and device testing. See [HANDOFF](HANDOFF.md) for the checklist and [third-party notices](THIRD-PARTY.txt) for library credits.
+
+## Wallpaper and keyboard
+
+After pairing, open **Wallpaper and keyboard** from the Windows tray. Enable Aftertone, select an approved TufAmbient.exe or choose both. Start the companion apps separately. Use **System → Wallpaper & keyboard** on the iPad, or assign the panel to a deck tile. Replacing the paired browser clears these permissions.
+
+- **Aftertone 1.1** supports 16 scene choices, time of day, clock following and Monsoon Window rain intensity. Adjust the controls, tap **Preview on PC**, then **Keep wallpaper** or **Revert**. Aftertone reverts an unconfirmed trial after 45 seconds. Refresh to recheck changes made on the PC.
+- **Match keyboard** starts or stops an already running TUF Ambient window. TUF Ambient samples the primary display locally. Sync can continue after disconnect or revoking access. Use Stop in TUF Ambient to end it locally. Keyboard driver support and lighting restoration remain the companion's responsibility.
+
+Run `dotnet run -c Release --project tests -- --desktop` to test the protocol and button behavior with isolated fixtures. This check does not apply wallpaper or start screen sampling.

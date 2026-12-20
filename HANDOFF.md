@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state · M3 implementation, pre-release
+## Current state · M4 implementation, pre-release
 
 Baseline 2e7d31d includes the original PRD and both plan formats. M0 a20ba13 introduced the host and pairing. M1 ec8e325 added audio, metrics and notifications. M2 31008be added profiles, approved desktop actions and bounded routines. M3 adds app sessions and pins, startup, activity history and Windows packaging. See git log for the latest build. No public release or installation has been performed.
 
@@ -25,11 +25,17 @@ Fresh clones can use a normal .NET 10 SDK. Follow README for run, build and test
 - A 31-second loopback sample of the combined test client and server saw 0.247% average total CPU and 92.7 MiB peak overall working set, about 64 incoming payload bytes/s and 0.34 ms p95 for 100 close-inbox acknowledgements. Short local measurements cannot stand in for the PRD’s 15-minute private-working-set or Wi-Fi gates.
 - Unsigned MSIX validated by MakeAppx. No current-user code-signing certificate available. NuGet reported no known vulnerable dependencies at check time.
 
+## M4 · Desktop integrations
+
+M3 was pushed as 7bb73a5. M4 adds a lazy Wallpaper & keyboard panel on System and as an optional tile. See README for PC setup. The local Aftertone and TUF Ambient projects were inspected without modification. Tests passed with an isolated named pipe, hidden WinForms controls, disabled grants, replacement pairing and Edge. Real companion apps, applied wallpaper, keyboard hardware and cross-process UI automation remain unverified. Do not enable either integration silently. No real desktop or keyboard state was changed.
+
+Keep an existing preview running during development by using `dotnet build tests -c Release -p:BaseOutputPath="$PWD/.local/checkbin/"` and assigning CHECKS_DLL to the resulting Checks.dll before running tests/browser.cjs. Run Checks.exe --desktop --probe for the isolated tests.
+
 ## Next work in order
 
 1. On the actual private HTTPS origin test QR pairing and revocation in iPad Safari and Home Screen mode. Prove Calculator, music and keyboard volume feedback. Test Wi-Fi loss, lock, wake, app focus and rapid commands. Verify no input reaches a wrong window. This is a release blocker.
 2. With explicit local consent test notification filtering, removal, privacy and permission revocation, plus multiple media sessions and headset replacement mid-drag. Test sign-in toggle, backup, signed install, upgrade and uninstall on a clean account.
-3. Measure the PRD timing, reliability, CPU and RAM gates with the actual iPad. Record deviations. Resolve failures before calling P0 released. The first planned post-launch extension is wallpaper and optional keyboard RGB. Other P1/P2 items remain planned, including activity integrations, automatic profiles and OBS.
+3. Measure the PRD timing, reliability, CPU and RAM gates with the actual iPad. Resolve failures before calling P0 released. Continue P1 development separately from release validation. The next items are profile switching, resizable widgets and timers.
 
 ## Resume here
 

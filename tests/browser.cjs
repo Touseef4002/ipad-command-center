@@ -3,7 +3,7 @@ const { chromium } = require('playwright-core')
 const { spawn } = require('node:child_process')
 const assert = require('node:assert/strict')
 const { createInterface } = require('node:readline')
-const host = spawn('dotnet', [__dirname + '/bin/Release/net10.0-windows10.0.22621.0/Checks.dll', '--browser'],
+const host = spawn('dotnet', [process.env.CHECKS_DLL || __dirname + '/bin/Release/net10.0-windows10.0.22621.0/Checks.dll', '--browser'],
   { windowsHide:true, stdio:['pipe','pipe','inherit'] })
 const messages = createInterface({input:host.stdout})[Symbol.asyncIterator]()
 async function check() {
@@ -20,6 +20,12 @@ async function check() {
     await page.waitForFunction(expected => document.querySelector('#code').textContent===expected,code)
     host.stdin.write('approve\n')
     await page.waitForSelector('#desk')
+    await page.click('[data-page=system]')
+    await page.click('#wallpaper')
+    await page.waitForFunction(() => document.querySelector('#keyboardStatus')?.textContent.includes('Choose TUF'))
+    assert.match(await page.textContent('#wallStatus'),/Enable Aftertone/)
+    assert.equal(await page.isEnabled('#matching'),false)
+    await page.keyboard.press('Escape')
     await page.click('#bell')
     await page.waitForSelector('#alerts')
     await page.keyboard.press('Escape')

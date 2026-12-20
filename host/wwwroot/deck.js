@@ -2,7 +2,7 @@ import {$,send} from './app.js'
 import {elem,icon,openPanel,show,notice} from './dashboard.js'
 
 const builtin = {calculator:'Calculator',downloads:'Downloads',browser:'Browser'}
-const local = {bell:'Notifications',music:'Now playing',mixer:'Open mixer',cpu:'CPU',ram:'Memory',switch:'Switch profile'}
+const local = {bell:'Notifications',music:'Now playing',mixer:'Open mixer',cpu:'CPU',ram:'Memory',switch:'Switch profile',wallpaper:'Wallpaper & keyboard'}
 const starters = {
   Coding:['Start coding','Open project','Open docs','Project folder','Command palette','Toggle terminal','Format document','Find in files','cpu','ram','mixer','switch'],
   Gaming:['Launch game','Voice chat','mixer','music','cpu','ram','bell','switch'],
@@ -43,6 +43,7 @@ function render() {
       if (action === 'setup') return edit(i)
       if (action === 'bell') return $('bell').click()
       if (action === 'music') return $('track').click()
+      if (action === 'wallpaper') return $('wallpaper').click()
       if (action === 'mixer') return show('mixer')
       if (action === 'cpu'||action === 'ram') return show('system')
       if (action === 'switch') {
