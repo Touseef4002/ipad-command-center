@@ -11,6 +11,32 @@ const starters = {
 }
 const colors = {mint:'Mint',blue:'Blue',orange:'Orange',pink:'Pink'}
 let state, active = 0, draft, cursor, selection, saving = false
+let match, pinned = false, touching = false, undo
+const widgets = ['cpu','ram','bell','music','mixer']
+const sizes = {'':'Standard · 1 × 1',wide:'Wide · 2 × 1',tall:'Tall · 1 × 2',large:'Large · 2 × 2'}
+const flipped = new WeakSet()
+
+function pin(value) {
+  pinned = value
+  $('pinProfile').textContent = value ? 'Pinned' : 'Auto'
+  $('pinProfile').setAttribute('aria-pressed',value)
+}
+function follow() {
+  if (!state?.automatic || pinned || !match || draft || touching || $('modal').open || !$('running').hidden) return
+  const next = state.profiles.findIndex(p => p.id === match)
+  if (next >= 0 && next !== active) { active=next; render() }
+}
+$('pinProfile').onclick = () => { pin(!pinned); follow() }
+document.addEventListener('pointerdown',() => { touching=true })
+for (const event of ['pointerup','pointercancel']) document.addEventListener(event,() => {
+  touching = false
+  if (match && !pinned) setTimeout(follow,0)
+})
+function pickProfile(index) {
+  active = index
+  if (state.automatic) pin(true)
+  render()
+}
 function button(text,click,disabled = false) {
   const el = elem('button',text)
   el.disabled = disabled
@@ -38,7 +64,11 @@ function render() {
   $('profiles').replaceChildren(...state.profiles.map((x,i) => new Option(x.name,i)))
   $('profiles').value = active
   $('desk').dataset.accent = p.accent
-  $('deck').replaceChildren(...p.tiles.map(({label,action},i) => {
+  $('pinProfile').hidden = !state.automatic
+  $('deck').replaceChildren(...p.tiles.map((item,i) => {
+    const alternate = flipped.has(item) && item.alternate
+    const action = alternate || item.action
+    const label = alternate ? local[action] : item.label
     const tile = button('',() => {
       if (action === 'setup') return edit(i)
       if (action === 'bell') return $('bell').click()
@@ -49,7 +79,7 @@ function render() {
       if (action === 'switch') {
         const list = openPanel('switch','Choose profile')
         state.profiles.forEach((profile,j) => list.append(button(profile.name,() => {
-          active = j; render(); $('modal').close()
+          pickProfile(j); $('modal').close()
         })))
         return
       }
@@ -72,10 +102,25 @@ function render() {
     const sub = {music:$('title').textContent,mixer:$('device').textContent,setup:'Set up',
       bell:$('bell').dataset.count ? $('bell').dataset.count+' active' : 'View inbox'}
     if (sub[action]) tile.append(elem('small',sub[action]))
-    return tile
+    if (!item.alternate) {
+      tile.dataset.size = item.size || ''
+      return tile
+    }
+    const stack = elem('div',null,'stack')
+    stack.dataset.size = item.size || ''
+    const flip = button(alternate ? '2/2' : '1/2',() => {
+      if (alternate) flipped.delete(item)
+      else flipped.add(item)
+      render()
+      $('deck').children[i].querySelector('.flip').focus({preventScroll:true})
+    })
+    flip.className = 'flip'
+    flip.setAttribute('aria-label','Show '+(alternate ? item.label : local[item.alternate]))
+    stack.append(tile,flip)
+    return stack
   }))
 }
-$('profiles').onchange = () => { active = +$('profiles').value; render() }
+$('profiles').onchange = () => pickProfile(+$('profiles').value)
 $('edit').prepend(icon('edit'))
 $('edit').onclick = () => edit(0)
 $('cancel').onclick = () => send('cancel')
@@ -83,10 +128,13 @@ $('modal').addEventListener('close',() => {
   draft = null
   saving = false
   $('modal').classList.remove('editor')
+  undo = null
+  follow()
 })
 function edit(index) {
   if (!state || !$('running').hidden) return
   draft = structuredClone(state.profiles)
+  undo = null
   cursor = active
   selection = index
   openPanel('editor','Edit profiles')
@@ -124,7 +172,7 @@ function editor() {
     button('Earlier',() => pick(move(draft,cursor,cursor-1)),!cursor),
     button('Later',() => pick(move(draft,cursor,cursor+1)),cursor===draft.length-1),
     button('Duplicate',() => {
-      draft.push({...structuredClone(p),name:p.name.slice(0,27)+' copy'})
+      draft.push({...structuredClone(p),id:undefined,name:p.name.slice(0,27)+' copy'})
       pick(draft.length-1)
     },add.disabled),
     button('Delete profile',() => {
@@ -135,6 +183,7 @@ function editor() {
   let drag
   tiles.forEach((item,i) => {
     const b = button(item.label,() => { selection=i; editor() })
+    b.dataset.size = item.size || ''
     b.draggable = true
     b.ondragstart = e => { drag=i; e.dataTransfer.setData('text/plain',String(i)) }
     b.ondragover = e => e.preventDefault()
@@ -147,15 +196,35 @@ function editor() {
     button('Move right',() => reorder(selection,selection+1),selection===tiles.length-1),
     button('Add tile',() => { selection=tiles.push({label:'New button',action:'setup'})-1; editor() },tiles.length>=16),
     button('Remove tile',() => { tiles.splice(selection,1); selection=0; editor() },tiles.length===1))
+  const size = picker(sizes,t.size || '','Tile size',value => {
+    undo = {item:t,size:t.size,alternate:t.alternate}
+    t.size = value || null
+    editor()
+  })
+  const views = Object.fromEntries(widgets.filter(key => key !== t.action).map(key => [key,'Stack with '+local[key]]))
+  const other = picker({'':'Single widget',...views},t.alternate || '','Second widget',value => {
+    undo = {item:t,size:t.size,alternate:t.alternate}
+    t.alternate = value || null
+    editor()
+  })
+  other.hidden = !widgets.includes(t.action)
+  const restore = button('Undo size or stack',() => {
+    t.size = undo.size
+    t.alternate = undo.alternate
+    undo = null
+    editor()
+  },undo?.item !== t)
   const approved = {...builtin,...state.catalog}
   const label = field(t.label,'Tile label',36,v => { t.label=v; grid.children[selection].textContent=v })
   const actions = picker({setup:'Set up later',...approved,...local,macro:'Custom routine'},t.action,'Tile action',v => {
     t.action = v
+    t.alternate = null
+    undo = null
     t.steps = v === 'macro' ? [{action:'wait',value:1}] : null
     editor()
   })
   root.replaceChildren(row(sel,add),row(name,picker(colors,p.accent,'Accent',v => p.accent=v)),profileActions,
-    elem('h3','Tile layout'),grid,tileActions,elem('h3','Label and action'),row(label,actions))
+    elem('h3','Tile layout'),grid,row(size,other,restore),tileActions,elem('h3','Label and action'),row(label,actions))
   if (t.steps) {
     root.append(elem('small','Up to 8 steps and 30 seconds. Volume in percent, waits in seconds.'))
     t.steps.forEach((step,i) => {
@@ -195,6 +264,7 @@ export function deckUpdate(d) {
   if (d.layout) {
     state = d.layout
     if (saving) { active=cursor; $('modal').close() }
+    if (!state.automatic) pin(false)
     active = Math.min(active,state.profiles.length-1)
     render()
   }
@@ -208,10 +278,13 @@ export function deckUpdate(d) {
     $('progress').textContent = d.progress
   }
   if (d.completed) notice(d.completed)
-  if (d.finished) $('running').hidden = true
+  if ('match' in d) { match = d.match; follow() }
+  if (d.finished) { $('running').hidden = true; follow() }
 }
 export function clearDeck() {
-  state = draft = null
+  state = draft = match = undo = null
+  touching = false
+  pin(false)
   $('deck').replaceChildren()
   $('profiles').replaceChildren()
   $('running').hidden = true

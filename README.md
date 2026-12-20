@@ -71,3 +71,9 @@ After pairing, open **Wallpaper and keyboard** from the Windows tray. Enable Aft
 - **Match keyboard** starts or stops an already running TUF Ambient window. TUF Ambient samples the primary display locally. Sync can continue after disconnect or revoking access. Use Stop in TUF Ambient to end it locally. Keyboard driver support and lighting restoration remain the companion's responsibility.
 
 Run `dotnet run -c Release --project tests -- --desktop` to test the protocol and button behavior with isolated fixtures. This check does not apply wallpaper or start screen sampling.
+
+## Profiles and widgets
+
+After pairing, open **Automatic profiles** in the PC tray. Select a profile, choose the app executable and save the mappings. Focus an approved app for 750 ms to switch decks. Choosing a profile manually pins it for the current connection. Tap **Pinned** to follow apps again. Pairing a new browser clears the mappings.
+
+In **Edit**, pick a tile and choose its size. CPU, memory, notifications, music and mixer widgets can share a slot. Tap **1/2** or **2/2** to change the visible widget. The editor previews the grid. Undo the latest size or stack change on that tile, or cancel to discard the entire draft. Save to keep the layout.

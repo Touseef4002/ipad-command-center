@@ -11,6 +11,12 @@ async function check() {
   try {
     const page = await browser.newPage({viewport:{width:1180,height:820}})
     const errors = []
+    let everyday
+    page.on('websocket', ws => ws.on('framereceived', ({payload}) => {
+      const {layout} = JSON.parse(payload)
+      if (layout) everyday = layout.profiles[0].id
+    }))
+    const suggest = () => page.evaluate(async match => (await import('/deck.js')).deckUpdate({match}),everyday)
     page.on('pageerror',err => errors.push(err.message))
     page.setDefaultTimeout(8000)
     await page.goto((await messages.next()).value)
@@ -33,25 +39,55 @@ async function check() {
     await page.waitForSelector('#apps > *')
     await page.click('[data-page=deck]')
     await page.click('#edit')
+    await page.click('.layout button:text-is("CPU")')
+    await page.selectOption('[aria-label="Tile size"]','wide')
+    await page.selectOption('[aria-label="Second widget"]','ram')
+    await page.click('button:text-is("Undo size or stack")')
+    assert.equal(await page.inputValue('[aria-label="Second widget"]'),'')
+    await page.selectOption('[aria-label="Second widget"]','ram')
     await page.selectOption('[aria-label="Add profile"]','Coding')
     await page.selectOption('[aria-label="Tile action"]','macro')
     await page.fill('[aria-label="Step value"]','10')
     await page.click('button:text-is("Save layout")')
     await page.click('[data-action=macro]')
+    await page.waitForSelector('#running')
+    await suggest()
+    assert.equal(await page.inputValue('#profiles'),'1')
     await page.click('#cancel')
     await page.waitForSelector('#running',{state:'hidden'})
+    await page.click('.stack[data-size=wide] .flip')
+    await page.waitForSelector('.stack [data-action=ram]')
+    await page.selectOption('#profiles','1')
+    await suggest()
+    assert.equal(await page.inputValue('#profiles'),'1')
+    await page.click('#pinProfile')
+    assert.equal(await page.inputValue('#profiles'),'0')
     await page.reload()
     await page.waitForSelector('#desk')
     assert.equal(await page.locator('#profiles option').count(),2)
+    await page.waitForSelector('.stack[data-size=wide] [data-action=cpu]')
+    await page.selectOption('#profiles','1')
+    await page.click('#pinProfile')
+    await page.mouse.move(3,3)
+    await page.mouse.down()
+    await suggest()
+    assert.equal(await page.inputValue('#profiles'),'1')
+    await page.mouse.up()
+    await page.waitForSelector('.stack[data-size=wide]')
     for (const [width,height] of [[1024,768],[820,1180],[390,844],[320,568]]) {
       await page.setViewportSize({width,height})
       for (const tab of ['deck','system','mixer']) {
         await page.click('[data-page='+tab+']')
         assert.equal(await page.evaluate(()=>document.body.scrollWidth>innerWidth),false,'overflow on '+tab+' '+width)
+        if (tab==='deck') assert.ok(await page.locator('#deck').evaluate(grid => {
+          const rects=[...grid.children].map(tile=>tile.getBoundingClientRect())
+          return grid.scrollWidth<=grid.clientWidth && rects.every((r,i)=>rects.slice(i+1).every(b=>
+            r.bottom<=b.top || b.bottom<=r.top || r.right<=b.left || b.right<=r.left))
+        }), 'grid at '+width)
       }
     }
     assert.deepEqual(errors,[])
-    console.log('PASS Edge pairing, inbox, mixer, profile save, cancellation, reconnect and responsive views')
+    console.log('PASS Edge pairing, inbox, mixer, desktop permissions, profiles, stacks, pinning, cancellation, reconnect and responsive views')
   } finally { await browser.close() }
 }
 check().catch(err=>{console.error(err);process.exitCode=1}).finally(()=>host.stdin.end('exit\n'))

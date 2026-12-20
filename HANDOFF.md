@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state · M4 implementation, pre-release
+## Current state · M5 implementation, pre-release
 
 Baseline 2e7d31d includes the original PRD and both plan formats. M0 a20ba13 introduced the host and pairing. M1 ec8e325 added audio, metrics and notifications. M2 31008be added profiles, approved desktop actions and bounded routines. M3 adds app sessions and pins, startup, activity history and Windows packaging. See git log for the latest build. No public release or installation has been performed.
 
@@ -31,11 +31,15 @@ M3 was pushed as 7bb73a5. M4 adds a lazy Wallpaper & keyboard panel on System an
 
 Keep an existing preview running during development by using `dotnet build tests -c Release -p:BaseOutputPath="$PWD/.local/checkbin/"` and assigning CHECKS_DLL to the resulting Checks.dll before running tests/browser.cjs. Run Checks.exe --desktop --probe for the isolated tests.
 
+## M5 · Automatic profiles and widget layouts
+
+M4 was pushed as b810873. M5 adds private app mappings, delayed profile suggestions, pinning, tile spans and two-widget stacks. Mappings are cleared when approving a new browser. The host and Edge checks cover exact path matching, private payloads, deletion, rejected layouts, socket events, pinning, pointer and routine deferral, undo, reload and grid bounds. Live rapid app switching and iPad rotation still need a paired device. Check both mapped and unmapped windows, including when a modal is open.
+
 ## Next work in order
 
 1. On the actual private HTTPS origin test QR pairing and revocation in iPad Safari and Home Screen mode. Prove Calculator, music and keyboard volume feedback. Test Wi-Fi loss, lock, wake, app focus and rapid commands. Verify no input reaches a wrong window. This is a release blocker.
 2. With explicit local consent test notification filtering, removal, privacy and permission revocation, plus multiple media sessions and headset replacement mid-drag. Test sign-in toggle, backup, signed install, upgrade and uninstall on a clean account.
-3. Measure the PRD timing, reliability, CPU and RAM gates with the actual iPad. Resolve failures before calling P0 released. Continue P1 development separately from release validation. The next items are profile switching, resizable widgets and timers.
+3. Measure the PRD timing, reliability, CPU and RAM gates with the actual iPad. Resolve failures before calling P0 released. Continue P1 development separately from release validation. Next up are focus timers and optional GPU activity.
 
 ## Resume here
 

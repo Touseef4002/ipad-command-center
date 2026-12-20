@@ -133,12 +133,17 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
             if (!Authorized(ctx) || !Ready) return;
             current?.Stop();
             current = session;
+            ViewerChanged?.Invoke();
         }
         try { await session.Run(); }
         catch (Exception ex) when (ex is OperationCanceledException or WebSocketException or JsonException or IOException) { }
         finally
         {
-            lock (Gate) if (current == session) current = null;
+            lock (Gate) if (current == session)
+            {
+                current = null;
+                ViewerChanged?.Invoke();
+            }
         }
     }
 

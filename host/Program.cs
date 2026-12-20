@@ -50,12 +50,15 @@ sealed partial class Tray : ApplicationContext
         _ = ui.Handle;
         server = new(settings, settings.Save, () => !locked && Program.Unlocked(),
             (key, code) => ui.BeginInvoke(() => Confirm(key, code)));
+        settle.Tick += FocusSettled;
+        server.ViewerChanged += WatchForeground;
         app = server.Build();
         app.StartAsync().GetAwaiter().GetResult();
         var menu = new ContextMenuStrip();
         menu.Items.Add("Connect iPad", null, (_,_) => Connect());
         menu.Items.Add("Connection settings", null, (_,_) => Configure());
         menu.Items.Add("Approved actions", null, (_,_) => Catalog());
+        menu.Items.Add("Automatic profiles", null, (_,_) => AutomaticProfiles());
         menu.Items.Add("Notifications", null, (_,_) => Notifications());
         menu.Items.Add("Wallpaper and keyboard", null, (_,_) => DesktopControls());
         var pause = new ToolStripMenuItem("Pause controls");
@@ -166,6 +169,9 @@ sealed partial class Tray : ApplicationContext
     protected override void ExitThreadCore()
     {
         SystemEvents.SessionSwitch -= SessionChanged;
+        server.ViewerChanged -= WatchForeground;
+        Unwatch();
+        settle.Dispose();
         server.Pause(true);
         icon.Visible = false;
         icon.Dispose();

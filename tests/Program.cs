@@ -20,6 +20,7 @@ if (args.Contains("--browser"))
         challenge = key;
         Console.WriteLine(code);
     });
+    fixture.ViewerChanged += () => settings.FollowApps["C:/Fixture.exe"] = settings.Profiles[0].Id;
     await using var web = fixture.Build(0);
     await web.StartAsync();
     settings.Origin = web.Urls.Single();
@@ -45,6 +46,12 @@ Check(pair.Claim(secret) == null,"expired approval fails");
 Check(!Server.ValidOrigin("http://pc.test") && !Server.ValidOrigin("https://pc.test/abc")
     && Server.ValidOrigin("https://pc.test"), "private HTTPS origin shape");
 Check(config.Valid(config.Profiles) && !config.Valid([]),"at least one profile required");
+var primary = config.Profiles[0];
+Check(config.Valid([new("Stats","mint",[new("CPU","cpu",Size:"wide",Alternate:"ram")])])
+    && !config.Valid([new("Bad","mint",[new("CPU","cpu",Size:"unknown")])])
+    && !config.Valid([new("Bad","mint",[new("CPU","cpu",Alternate:"calculator")])])
+    && !config.Valid([new("Bad","mint",[new("Run","calculator",Alternate:"ram")])])
+    && !config.Valid([primary,primary with { Name="Copy" }]),"widget spans, safe stack actions and unique profile IDs");
 Check(!config.Valid([new("Test","mint",[new("Bad","arbitrary-path")])]),"unapproved actions rejected");
 Check(!config.Valid([new("Test","mint",[new("Bad","macro",[new("wait",25),new("wait",10)])])]),"wait budget");
 Check(!config.Valid([new("Test","mint",[new("Bad","macro",Enumerable.Repeat(new Step("wait",1),9).ToArray())])]),"eight step limit");
@@ -52,11 +59,12 @@ Check(!Actions.Valid(new("Link","Link","file:///C:/","")),"link scheme");
 var groups = Mixer.Group(new() {{"missing","Offline"}}, [("a","A",21),("a","A",55),("b","B",37)]);
 Check(groups.Length==3 && groups[0].Value==null && groups[1].Value==55 && groups[1].Count==2 && groups[2].Value==37,"per-app grouping and offline pins");
 var replaced = new Settings { AllowWallpaper=true, KeyboardApp="fixture",Preview=true,Sources=["sample"] };
+replaced.FollowApps["C:/Fixture.exe"] = primary.Id;
 var swap = new Pairing(replaced,()=>{},()=>now);
 var offer = swap.Begin()!.Value;
 swap.Decide(offer.key,true);
 Check(!string.IsNullOrEmpty(swap.Claim(offer.key)) && !replaced.AllowWallpaper && replaced.KeyboardApp==null &&
-    replaced.Sources.Length==0 && !replaced.Preview,"new pairing clears desktop grants");
+    replaced.Sources.Length==0 && !replaced.Preview && replaced.FollowApps.Count==0,"new pairing clears desktop grants");
 var codeKey = "";
 var server = new Server(config, () => {}, () => true, (key,_) => codeKey = key);
 await using var app = server.Build(0);
@@ -90,6 +98,12 @@ var received = "";
 while (!received.Contains("synced")) received += await Read();
 Check(received.Contains("sample") && received.Contains("audio") && received.Contains("inbox"),"sync includes metrics, audio and opt-in inbox");
 Check(received.Contains("Choose apps"),"inbox disabled by default");
+lock (server.Gate) config.FollowApps["C:/Fixture.exe"] = primary.Id;
+Check(config.Match("D:/Fixture.exe")==null && !JsonSerializer.Serialize(config.Layout()).Contains("Fixture"),"exact private focus mappings");
+server.ForegroundChanged("C:/fixture.EXE");
+string suggestion;
+do { suggestion = await Read(); } while (!suggestion.Contains("\"match\""));
+Check(suggestion=="{\"match\":\""+primary.Id+"\"}","focus sends only the profile ID");
 for (var i=0; i<2; i++)
 {
     await ws.SendAsync("""{"id":1,"action":"unknown"}"""u8.ToArray(),WebSocketMessageType.Text,true,timeout.Token);
@@ -105,6 +119,7 @@ async Task RunCommand(string payload,string expected)
     Check(true,expected);
 }
 await RunCommand("""{"id":2,"action":"save","revision":1,"profiles":[{"name":"Test","accent":"blue","tiles":[{"label":"Rest","action":"macro","steps":[{"action":"wait","value":5}]}]}]}""","Layout saved");
+Check(config.FollowApps.Count==0,"deleted profile clears its mapping");
 await RunCommand("""{"id":3,"action":"run","revision":1}""","Layout changed");
 await RunCommand("""{"id":4,"action":"run","revision":2}""","progress");
 await RunCommand("""{"id":5,"action":"run","revision":2}""","already running");

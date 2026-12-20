@@ -3,8 +3,11 @@ using System.Diagnostics;
 namespace CommandCenter;
 
 sealed record Step(string Action, int Value = 0);
-sealed record Tile(string Label, string Action, Step[]? Steps = null);
-sealed record Profile(string Name, string Accent, Tile[] Tiles);
+sealed record Tile(string Label, string Action, Step[]? Steps = null, string? Size = null, string? Alternate = null);
+sealed record Profile(string Name, string Accent, Tile[] Tiles)
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+}
 sealed record Binding(string Name, string Kind, string Target, string Argument);
 
 sealed partial class Settings
@@ -20,6 +23,8 @@ sealed partial class Settings
     {
         if (profiles is not { Length: >= 1 and <= 12 }) return false;
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var ids = new HashSet<Guid>();
+        static bool Widget(string action) => action is "cpu" or "ram" or "music" or "bell" or "mixer";
         bool Approved(string? action) => action is "calculator" or "browser" or "downloads" ||
             (action != null && Catalog.ContainsKey(action));
 
@@ -27,9 +32,12 @@ sealed partial class Settings
         {
             if (p?.Name is not { Length: >= 1 and <= 32 } || !names.Add(p.Name.Trim()) || p.Name.Trim() == "" ||
                 p.Accent is not ("mint" or "blue" or "orange" or "pink") || p.Tiles is not { Length: >= 1 and <= 16 }) return false;
+            if (p.Id == Guid.Empty || !ids.Add(p.Id)) return false;
             foreach (var tile in p.Tiles)
             {
                 if (tile?.Label is not { Length: >= 1 and <= 36 } || tile.Label.Trim() == "") return false;
+                if (tile.Size is not (null or "wide" or "tall" or "large")) return false;
+                if (tile.Alternate is { } other && (!Widget(tile.Action) || !Widget(other) || tile.Action==other)) return false;
                 if (tile.Action == "macro")
                 {
                     if (tile.Steps is not { Length: >= 1 and <= 8 }) return false;
@@ -60,7 +68,7 @@ sealed partial class Settings
         Revision++;
     }
 
-    public object Layout() => new { revision = Revision, profiles = Profiles,
+    public object Layout() => new { revision = Revision, profiles = Profiles, automatic = FollowApps.Count>0,
         catalog = Catalog.ToDictionary(k => k.Key,k => k.Value.Name) };
 }
 
@@ -70,10 +78,19 @@ sealed partial class Server
     {
         if (!settings.Valid(profiles)) throw new InvalidDataException();
         var old = settings.Profiles;
+        var rules = settings.FollowApps;
         settings.Profiles = profiles!;
+        settings.FollowApps = rules.Where(r=>settings.Profiles.Any(p=>p.Id==r.Value)).ToDictionary();
         settings.Revision++;
         try { save(); }
-        catch { settings.Profiles = old; settings.Revision--; throw; }
+        catch
+        {
+            settings.Profiles = old;
+            settings.FollowApps = rules;
+            settings.Revision--;
+            throw;
+        }
+        if (rules.Count!=0) ViewerChanged?.Invoke();
     }
 
     internal sealed partial class Session
