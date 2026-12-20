@@ -27,6 +27,33 @@ async function check() {
     host.stdin.write('approve\n')
     await page.waitForSelector('#desk')
     await page.click('[data-page=system]')
+    await page.click('#timer')
+    await page.fill('#minutesRow input','3')
+    await page.click('#timerRun')
+    await page.waitForSelector('#phase:text-is("Countdown")')
+    assert.match(await page.textContent('#clock'),/^(03:00|02:5\d)$/)
+    await page.reload()
+    await page.waitForSelector('#desk')
+    await page.click('[data-page=system]')
+    await page.click('#timer')
+    await page.waitForSelector('#phase:text-is("Countdown")')
+    await page.click('#timerRun')
+    await page.selectOption('#timerMode','pomodoro')
+    await page.click('#timerRun')
+    await page.waitForSelector('#phase:text-is("Focus 1/4")')
+    await page.click('#timerRun')
+    await page.waitForSelector('#timerOptions')
+    await page.keyboard.press('Escape')
+    if (process.argv.includes('--timer')) {
+      await page.click('#timer')
+      await page.fill('#minutesRow input','1')
+      await page.click('#timerRun')
+      await page.waitForSelector('#phase:text-is("Countdown")')
+      await page.waitForSelector('#timerOptions',{timeout:67000})
+      assert.equal(await page.textContent('#timerStatus'),'Timer finished')
+      await page.keyboard.press('Escape')
+      console.log('PASS one-minute countdown expiry')
+    }
     await page.click('#wallpaper')
     await page.waitForFunction(() => document.querySelector('#keyboardStatus')?.textContent.includes('Choose TUF'))
     assert.match(await page.textContent('#wallStatus'),/Enable Aftertone/)
@@ -87,7 +114,7 @@ async function check() {
       }
     }
     assert.deepEqual(errors,[])
-    console.log('PASS Edge pairing, inbox, mixer, desktop permissions, profiles, stacks, pinning, cancellation, reconnect and responsive views')
+    console.log('PASS Edge pairing, inbox, mixer, desktop permissions, profiles, stacks, pinning, timers, cancellation, reconnect and responsive views')
   } finally { await browser.close() }
 }
 check().catch(err=>{console.error(err);process.exitCode=1}).finally(()=>host.stdin.end('exit\n'))

@@ -4,6 +4,10 @@ A private Windows 11 controller for iPad Safari. The Windows tray host owns acti
 
 [Product requirements](docs/PRD.md) · [Implementation plan](docs/ipad-command-center-plan.md) · [PDF](docs/ipad-command-center-plan.pdf) · [Architecture](ARCHITECTURE.md) · [Development status](HANDOFF.md)
 
+## Windows preview
+
+Exit any older Command Center from the tray first. For a portable ZIP, extract all files together and run **CommandCenter.exe**. The build shares the x64 .NET 10 Desktop and ASP.NET Core runtimes. With a local checkout and a published `artifacts/portable` folder, **Start-Preview.cmd** also supports a private SDK in `.local/dotnet`. Publish again after changing source files.
+
 ## Run from source
 
 Use the .NET 10 SDK on Windows 11 x64. From this checkout run:
@@ -77,3 +81,12 @@ Run `dotnet run -c Release --project tests -- --desktop` to test the protocol an
 After pairing, open **Automatic profiles** in the PC tray. Select a profile, choose the app executable and save the mappings. Focus an approved app for 750 ms to switch decks. Choosing a profile manually pins it for the current connection. Tap **Pinned** to follow apps again. Pairing a new browser clears the mappings.
 
 In **Edit**, pick a tile and choose its size. CPU, memory, notifications, music and mixer widgets can share a slot. Tap **1/2** or **2/2** to change the visible widget. The editor previews the grid. Undo the latest size or stack change on that tile, or cancel to discard the entire draft. Save to keep the layout.
+
+## Timers
+
+Open **System → Focus timer**, or assign **Focus timer** to a tile. Run one timer at a time.
+
+- **Countdown** accepts 1–180 minutes. **Pomodoro** runs four 25-minute focus sessions with three 5-minute breaks. Both use the PC clock and resume at the correct point when the dashboard reconnects. Status appears in the dashboard. There are no background alerts.
+- **Music sleep timer** works with a playing Windows session that supports pause. Keep the dashboard connected and visible. Changing the player, a Windows media session list change, locking the PC or losing the connection cancels the scheduled pause. A delayed or unconfirmed pause is never retried.
+
+Use `node tests/browser.cjs --timer` for the additional one-minute expiry check.

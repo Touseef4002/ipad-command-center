@@ -245,8 +245,14 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
                 {
                     try { await music.Start(); } catch { }
                 }
-                try { await music.Refresh(); }
+                try
+                {
+                    Task refresh;
+                    lock (host.Gate) refresh = music.Refresh();
+                    await refresh;
+                }
                 catch { Send(new { music = new { players = Array.Empty<string>() } }); }
+                await CheckTimer();
                 await inbox.Refresh(round % 5 == 0);
                 if (round++ == 0) Send(new { synced = true });
             } while (await timer.WaitForNextTickAsync(Token));
@@ -282,6 +288,9 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
                 if (!Enabled) return;
                 switch (cmd.Action)
                 {
+                    case "countdown" or "pomodoro" or "sleepTimer" or "stopTimer":
+                        SetTimer(cmd);
+                        return;
                     case "save" or "run":
                         Deck(cmd);
                         return;

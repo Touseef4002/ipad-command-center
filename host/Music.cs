@@ -71,6 +71,16 @@ sealed class Music(Action<object> send) : IDisposable
         }});
     }
 
+    public bool IsCurrent(int version) => !listDirty && version == generation && player != null;
+
+    public bool CanPause(int version)
+    {
+        if (!IsCurrent(version)) return false;
+        var info = player!.GetPlaybackInfo();
+        return info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing &&
+            info.Controls.IsPauseEnabled && IsCurrent(version);
+    }
+
     public async Task Execute(string action,int version,int value)
     {
         if (version != generation || listDirty) throw new InvalidOperationException();

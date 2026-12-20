@@ -1,6 +1,7 @@
 import {send,$} from './app.js'
 
 const icons = {
+  timer:'M21 13a9 9 0 1 1-18 0 9 9 0 1 1 18 0M10 2h4m-2 6v5l3 2',
   wallpaper:'M3 4h18v16H3zM3 16l6-6 5 5 3-3 4 4M16 8h.1',
   deck:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   mixer:'M5 3v5m0 5v8M12 3v11m0 5v2M19 3v2m0 5v11M2 8h6v5H2zM9 14h6v5H9zM16 5h6v5h-6z',
@@ -185,6 +186,7 @@ function chart() {
     if (!$('deck').hidden) for (const line of lines) line.setAttribute('d',d)
   }
 }
+import {timerUpdate,openTimer,clearTimer} from './timer.js'
 let desktop
 function build() {
   for (const key of ['cpu','ram']) {
@@ -205,7 +207,13 @@ function build() {
       if (!$('desk').hidden) desktop.open()
     } catch { notice('Could not load wallpaper controls') }
   }
-  $('system').append(wall)
+  const timer = elem('button',null,'tools')
+  timer.id = 'timer'
+  const label = elem('span','Focus timer')
+  label.id = 'timerLabel'
+  timer.append(icon('timer'),label)
+  timer.onclick = () => openTimer(music)
+  $('system').append(timer,wall)
 }
 function renderGroups(data) {
   const list = $('apps')
@@ -241,6 +249,7 @@ function renderGroups(data) {
 }
 export function update(data) {
   if (data.reply) desktop?.reply(data)
+  timerUpdate(data)
   if (data.synced && !$('mixer').hidden) send('mix',{value:1})
   if (data.groups) renderGroups(data)
   if (data.music) { music = data.music; renderMusic() }
@@ -267,6 +276,7 @@ export function reset() {
   $('modal').close()
   $('apps').replaceChildren()
   samples = []
+  clearTimer()
   audio = music = inbox = null
   filter = ''
   $('bell').dataset.count = ''

@@ -144,7 +144,13 @@ section {overflow-y:auto;min-height:0}
 .fader button {min-width:80px}
 @media (max-width:600px){.fader {flex-wrap:wrap} .fader b {width:100%}}
 
-.tools {display:flex;align-items:center;justify-content:center;gap:10px;grid-column:1/-1;align-self:start}
+.tools {display:flex;align-items:center;justify-content:center;gap:10px;align-self:start}
+#timerLabel,#clock {font-variant-numeric:tabular-nums}
+#clock {font-size:clamp(42px,10vw,72px);font-weight:650;letter-spacing:-2px;color:var(--mint);text-align:center}
+#phase {text-align:center}
+#timerStatus {min-height:24px;color:var(--soft);line-height:1.45}
+#timerOptions {display:grid;gap:12px}
+#timerOptions select,#timerOptions input {width:100%}
 #sceneTools {display:grid;gap:12px;margin:0;padding:0 0 16px;min-width:0;border:none;border-bottom:1px solid #39424b}
 #sceneTools output {float:right;color:var(--mint);font-variant-numeric:tabular-nums}
 #sceneTools select {width:100%;margin-top:8px}

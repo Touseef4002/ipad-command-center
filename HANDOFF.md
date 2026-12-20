@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state · M5 implementation, pre-release
+## Current state · M6 implementation, pre-release
 
 Baseline 2e7d31d includes the original PRD and both plan formats. M0 a20ba13 introduced the host and pairing. M1 ec8e325 added audio, metrics and notifications. M2 31008be added profiles, approved desktop actions and bounded routines. M3 adds app sessions and pins, startup, activity history and Windows packaging. See git log for the latest build. No public release or installation has been performed.
 
@@ -35,11 +35,19 @@ Keep an existing preview running during development by using `dotnet build tests
 
 M4 was pushed as b810873. M5 adds private app mappings, delayed profile suggestions, pinning, tile spans and two-widget stacks. Mappings are cleared when approving a new browser. The host and Edge checks cover exact path matching, private payloads, deletion, rejected layouts, socket events, pinning, pointer and routine deferral, undo, reload and grid bounds. Live rapid app switching and iPad rotation still need a paired device. Check both mapped and unmapped windows, including when a modal is open.
 
+## M6 · Timers and Windows preview
+
+M5 was pushed as 33cecf4. M6 adds System and tile timer controls, persisted countdown and Pomodoro phases, and a session-only music pause. The checks cover wake boundaries, restored settings, invalid durations, stale players, late deadlines, reload, stop and a real one-minute countdown in Edge. No music was paused during testing. Test a real player, app switching, PC sleep and stale connectivity before release.
+
+The Release build passed with no warnings. A new 31-second loopback sample on this PC averaged 0.295% total CPU, peaked at 93.2 MiB combined working set, received 64 payload bytes/s and reached 0.47 ms p95 across 100 close-inbox commands. The six JS and CSS files total 47,282 bytes raw and 16,808 bytes when individually gzipped in Node. Compression is a size estimate. These measurements do not establish iPad performance.
+
+MakeAppx validated unsigned version 0.2.0.0. The ignored artifacts/portable directory contains a framework-dependent build. This PC currently has ASP.NET Core 10 in the local SDK only. Exit any previous tray instance before running Start-Preview.cmd from the clone. Do not replace a live preview's binaries. The launcher was checked with an older tray instance already active. The browser tests run the new host code in isolation.
+
 ## Next work in order
 
 1. On the actual private HTTPS origin test QR pairing and revocation in iPad Safari and Home Screen mode. Prove Calculator, music and keyboard volume feedback. Test Wi-Fi loss, lock, wake, app focus and rapid commands. Verify no input reaches a wrong window. This is a release blocker.
 2. With explicit local consent test notification filtering, removal, privacy and permission revocation, plus multiple media sessions and headset replacement mid-drag. Test sign-in toggle, backup, signed install, upgrade and uninstall on a clean account.
-3. Measure the PRD timing, reliability, CPU and RAM gates with the actual iPad. Resolve failures before calling P0 released. Continue P1 development separately from release validation. Next up are focus timers and optional GPU activity.
+3. Measure the PRD timing, reliability, CPU and RAM gates with the actual iPad. Resolve failures before calling P0 released. Continue P1 development separately from release validation. Next are visible-only GPU activity, optional local macro drafts and audio presets. See sections 11 and 12 of the plan.
 
 ## Resume here
 

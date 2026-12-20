@@ -28,7 +28,7 @@ if (args.Contains("--browser"))
     var answer = await Console.In.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(30));
     if (challenge == null || answer != "approve") throw new InvalidOperationException();
     fixture.Decide(challenge,true);
-    await Console.In.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(60));
+    await Console.In.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(120));
     fixture.Revoke();
     await web.StopAsync();
     return;
@@ -46,6 +46,15 @@ Check(pair.Claim(secret) == null,"expired approval fails");
 Check(!Server.ValidOrigin("http://pc.test") && !Server.ValidOrigin("https://pc.test/abc")
     && Server.ValidOrigin("https://pc.test"), "private HTTPS origin shape");
 Check(config.Valid(config.Profiles) && !config.Valid([]),"at least one profile required");
+var cycle = new FocusTimer(1000+FocusTimer.CycleSeconds,true);
+Check(cycle.At(1000)==new Phase("Focus 1/4",2500) && cycle.At(2500)==new Phase("Break",2800)
+    && cycle.At(2800)==new Phase("Focus 2/4",4300) && cycle.At(7899)==new Phase("Focus 4/4",7900)
+    && cycle.At(7900)==null,"Pomodoro wake, break and final boundaries");
+var restored = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(new Settings { Focus=new(1100,false) }));
+Check(restored?.Focus?.At(1099)==new Phase("Countdown",1100) && restored.Focus.At(1100)==null,"countdown survives reload and expires");
+var sleep = new SleepTimer(1,5000);
+Check(sleep.Safe(5050,4000,true) && !sleep.Safe(4999,4000,true) && !sleep.Safe(6501,5000,true) &&
+    !sleep.Safe(5000,1000,true) && !sleep.Safe(5000,4000,false),"sleep timer rejects early, late, stale and changed sessions");
 var primary = config.Profiles[0];
 Check(config.Valid([new("Stats","mint",[new("CPU","cpu",Size:"wide",Alternate:"ram")])])
     && !config.Valid([new("Bad","mint",[new("CPU","cpu",Size:"unknown")])])
@@ -155,6 +164,12 @@ if (measure)
     Console.WriteLine($"Loopback close-inbox commands p95 {latencies.Order().ElementAt(94):F2} ms");
     Check(server.History.Count<=100,"history capacity");
 }
+await RunCommand("""{"id":110,"action":"countdown","value":181}""","Choose 1 to 180 minutes");
+await RunCommand("""{"id":111,"action":"sleepTimer","generation":-1,"value":2}""","Choose a playing session");
+await RunCommand("""{"id":112,"action":"countdown","value":10}""","Countdown");
+await RunCommand("""{"id":113,"action":"pomodoro"}""","Stop the current timer first");
+await RunCommand("""{"id":114,"action":"stopTimer"}""","\"timer\":null");
+Check(config.Focus==null,"stopped timer cleared");
 server.Revoke();
 try { while (ws.State == WebSocketState.Open) await Read(); }
 catch(WebSocketException) {}
