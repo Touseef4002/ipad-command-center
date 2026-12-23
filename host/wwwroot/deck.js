@@ -1,18 +1,19 @@
 import {$,send} from './app.js'
-import {elem,icon,openPanel,show,notice} from './dashboard.js'
+import {elem,icon,openPanel,show,notice,observeGpu} from './dashboard.js'
 
 const builtin = {calculator:'Calculator',downloads:'Downloads',browser:'Browser'}
-const local = {bell:'Notifications',music:'Now playing',mixer:'Open mixer',cpu:'CPU',ram:'Memory',switch:'Switch profile',timer:'Focus timer',wallpaper:'Wallpaper & keyboard'}
+const local = {bell:'Notifications',music:'Now playing',mixer:'Open mixer',cpu:'CPU',ram:'Memory',gpu:'GPU activity',switch:'Switch profile',timer:'Focus timer',wallpaper:'Wallpaper & keyboard'}
 const starters = {
   Coding:['Start coding','Open project','Open docs','Project folder','Command palette','Toggle terminal','Format document','Find in files','cpu','ram','mixer','switch'],
-  Gaming:['Launch game','Voice chat','mixer','music','cpu','ram','bell','switch'],
+  Gaming:['Launch game','Voice chat','mixer','music','cpu','ram','gpu','bell','switch'],
   Guitar:['Practice app','Practice folder','Backing track','music','mixer','bell','switch'],
   Blank:['New button']
 }
 const colors = {mint:'Mint',blue:'Blue',orange:'Orange',pink:'Pink'}
 let state, active = 0, draft, cursor, selection, saving = false
 let match, pinned = false, touching = false, undo
-const widgets = ['cpu','ram','bell','music','mixer']
+const stats = ['cpu','ram','gpu']
+const widgets = [...stats,'bell','music','mixer']
 const sizes = {'':'Standard · 1 × 1',wide:'Wide · 2 × 1',tall:'Tall · 1 × 2',large:'Large · 2 × 2'}
 const flipped = new WeakSet()
 
@@ -75,7 +76,11 @@ function render() {
       if (action === 'music') return $('track').click()
       if (action === 'wallpaper' || action === 'timer') return $(action).click()
       if (action === 'mixer') return show('mixer')
-      if (action === 'cpu'||action === 'ram') return show('system')
+      if (stats.includes(action)) {
+        show('system')
+        if (action === 'gpu') $('graphics').scrollIntoView({block:'nearest'})
+        return
+      }
       if (action === 'switch') {
         const list = openPanel('switch','Choose profile')
         state.profiles.forEach((profile,j) => list.append(button(profile.name,() => {
@@ -88,18 +93,19 @@ function render() {
     })
     tile.className = 'tile'
     tile.dataset.action = action
-    if (action === 'cpu' || action === 'ram') {
-      const readout = elem('strong',$(action+'Value').textContent || '–')
+    if (stats.includes(action)) {
+      const key = action === 'gpu' ? 'gpu0' : action
+      const readout = elem('strong',$(key+'Value').textContent || '–')
       readout.dataset.stat = action
-      const graph = $(action).parentNode.cloneNode(true)
+      const graph = $(key).parentNode.cloneNode(true)
       const line = graph.querySelector('path')
       line.removeAttribute('id')
       line.dataset.graph = action
-      line.setAttribute('d',$(action).getAttribute('d') || '')
+      line.setAttribute('d',$(key).getAttribute('d') || '')
       tile.append(readout,graph)
     } else tile.append(icon(action === 'setup' ? 'plus' : action === 'macro' ? 'play' : action))
     tile.append(elem('span',label))
-    const sub = {music:$('title').textContent,mixer:$('device').textContent,setup:'Set up',timer:$('timerLabel').textContent,
+    const sub = {gpu:'Measuring…',music:$('title').textContent,mixer:$('device').textContent,setup:'Set up',timer:$('timerLabel').textContent,
       bell:$('bell').dataset.count ? $('bell').dataset.count+' active' : 'View inbox'}
     if (sub[action]) tile.append(elem('small',sub[action]))
     if (!item.alternate) {
@@ -119,6 +125,7 @@ function render() {
     stack.append(tile,flip)
     return stack
   }))
+  observeGpu()
 }
 $('profiles').onchange = () => pickProfile(+$('profiles').value)
 $('edit').prepend(icon('edit'))

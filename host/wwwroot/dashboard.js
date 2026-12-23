@@ -49,6 +49,8 @@ export function show(page) {
   }
   if (!$('desk').hidden) send('mix',{value:Number(page === 'mixer')})
   chart()
+  if (page === 'system') $('system').scrollTop=0
+  if (gpuView) drawGpu(samples.at(-1)?.gpu)
 }
 for (const btn of document.querySelectorAll('[data-page]')) {
   btn.prepend(icon(btn.dataset.page))
@@ -61,6 +63,7 @@ export function openPanel(id,title) {
   $('heading').textContent = title
   $('details').replaceChildren()
   if (!$('modal').open) $('modal').showModal()
+  syncGpu()
   return $('details')
 }
 $('close').onclick = () => $('modal').close()
@@ -68,6 +71,7 @@ $('modal').onclose = () => {
   if (dialog === 'inbox') send('inbox',{value:0})
   dialog = ''
   $('details').replaceChildren()
+  syncGpu()
 }
 function renderInbox() {
   if (dialog !== 'inbox') return
@@ -162,6 +166,100 @@ export function fader(slider,apply) {
 }
 for (const s of document.querySelectorAll('.master')) fader(s,value => send('volume',{value,generation:audio.generation}))
 
+let gpuView, adapters
+const visibleGpu = new Set()
+const gpuObserver = new IntersectionObserver(entries => {
+  for (const e of entries) {
+    if (e.isIntersecting && e.intersectionRatio > 0) visibleGpu.add(e.target)
+    else visibleGpu.delete(e.target)
+  }
+  syncGpu()
+},{threshold:0.01})
+
+export function observeGpu() {
+  gpuObserver.disconnect()
+  gpuObserver.takeRecords()
+  visibleGpu.clear()
+  gpuObserver.observe($('graphics'))
+  for (const tile of document.querySelectorAll('[data-action=gpu]')) gpuObserver.observe(tile)
+  if (gpuView && adapters?.length === 0) gpuTile('–','GPU unavailable','')
+  else if (gpuView) drawGpu(samples.at(-1)?.gpu)
+}
+
+function syncGpu() {
+  const visible = visibleGpu.size > 0 && !$('modal').open && !$('desk').hidden
+  if (visible === !!gpuView) return
+  const id = send('gpu',{value:Number(visible)})
+  gpuView = visible ? id : null
+  adapters = null
+  if (visible) {
+    gpuCards()
+    gpuTile('–','Measuring…','')
+  }
+}
+
+function graph(get) {
+  const now = samples.at(-1).at
+  let end = -Infinity
+  return samples.map(s => {
+    const value = get(s)
+    if (value == null) return ''
+    const line = s.at-end === 1
+    end = s.at
+    return (line?'L':'M')+(59+s.at-now)*10+' '+(101-value)
+  }).join(' ')
+}
+
+function metric(key,title,description='') {
+  const card = elem('div',null,'panel')
+  card.innerHTML = '<h2></h2><strong>–</strong><p></p><svg aria-hidden="true" viewBox="0 0 590 104" preserveAspectRatio="none"><path/></svg><small>Last 60 seconds</small>'
+  card.querySelector('h2').textContent = title
+  card.querySelector('strong').id = key+'Value'
+  card.querySelector('p').id = key+'Text'
+  card.querySelector('p').textContent = description
+  card.querySelector('path').id = key
+  return card
+}
+
+function gpuCards() {
+  const cards = adapters?.length ? adapters.map(({name,integrated},i) =>
+    metric('gpu'+i,integrated == null ? 'GPU' : integrated ? 'Integrated GPU' : 'Discrete GPU',name))
+    : [metric('gpu0','GPU',adapters ? 'GPU monitoring unavailable' : 'Measuring…')]
+  $('graphics').replaceChildren(...cards)
+}
+
+function gpuTile(value,label,line) {
+  for (const tile of document.querySelectorAll('[data-action=gpu]')) {
+    tile.querySelector('strong').textContent = value
+    tile.querySelector('small').textContent = label
+    tile.querySelector('path').setAttribute('d',line)
+  }
+}
+
+function drawGpu(gpu) {
+  if (!gpuView || gpu?.view !== gpuView) return
+  if (gpu.adapters) {
+    adapters = gpu.adapters
+    gpuCards()
+    gpuTile('–',adapters.length ? 'Measuring…' : 'GPU unavailable','')
+    return
+  }
+  if (gpu.usage.length !== adapters?.length) return
+  let best = -1
+  for (let i=0;i<gpu.usage.length;i++) {
+    const value = gpu.usage[i]
+    if (value != null && (best < 0 || value > gpu.usage[best])) best=i
+    if ($('system').hidden) continue
+    $('gpu'+i+'Value').textContent = value == null ? '–' : Math.round(value)+'%'
+    $('gpu'+i+'Text').textContent = adapters[i].name+(value == null ? ' · Unavailable' : '')
+    $('gpu'+i).setAttribute('d',graph(s => s.gpu?.view === gpuView ? s.gpu.usage?.[i] : null))
+  }
+  if ($('deck').hidden) return
+  if (best < 0) gpuTile('–','GPU unavailable','')
+  else gpuTile(Math.round(gpu.usage[best])+'%',adapters[best].name,
+    graph(s => s.gpu?.view === gpuView ? s.gpu.usage?.[best] : null))
+}
+
 function chart() {
   if (!samples.length) return
   const current = samples.at(-1)
@@ -175,13 +273,7 @@ function chart() {
     const lines = document.querySelectorAll('[data-graph="'+key+'"]')
     if ($(key).closest('[hidden]') && (!lines.length || $('deck').hidden)) continue
     $(key+'Text').textContent = cpu ? 'Total processor use' : (current.used/1024).toFixed(1)+' of '+(current.total/1024).toFixed(1)+' GB'
-    let end = -Infinity
-    const d = samples.map(s => {
-      if (get(s) == null) return ''
-      const line = s.at-end === 1
-      end = s.at
-      return (line?'L':'M')+(59+s.at-current.at)*10+' '+(101-get(s))
-    }).join(' ')
+    const d = graph(get)
     $(key).setAttribute('d',d)
     if (!$('deck').hidden) for (const line of lines) line.setAttribute('d',d)
   }
@@ -189,15 +281,10 @@ function chart() {
 import {timerUpdate,openTimer,clearTimer} from './timer.js'
 let desktop
 function build() {
-  for (const key of ['cpu','ram']) {
-    const card = elem('div',null,'panel')
-    card.innerHTML = '<h2></h2><strong></strong><p></p><svg aria-hidden="true" viewBox="0 0 590 104" preserveAspectRatio="none"><path/></svg><small>Last 60 seconds</small>'
-    card.querySelector('h2').textContent = key === 'cpu' ? 'CPU':'Memory'
-    card.querySelector('strong').id = key+'Value'
-    card.querySelector('p').id = key+'Text'
-    card.querySelector('path').id = key
-    $('system').append(card)
-  }
+  const graphics = elem('div')
+  graphics.id = 'graphics'
+  $('system').append(metric('cpu','CPU'),metric('ram','Memory'),graphics)
+  gpuCards()
   const wall = elem('button','Wallpaper & keyboard','tools')
   wall.id = 'wallpaper'
   wall.prepend(icon('wallpaper'))
@@ -250,6 +337,7 @@ function renderGroups(data) {
 export function update(data) {
   if (data.reply) desktop?.reply(data)
   timerUpdate(data)
+  if (data.synced) observeGpu()
   if (data.synced && !$('mixer').hidden) send('mix',{value:1})
   if (data.groups) renderGroups(data)
   if (data.music) { music = data.music; renderMusic() }
@@ -268,14 +356,20 @@ export function update(data) {
   }
   if (data.sample) {
     samples = samples.filter(s => data.sample.at-s.at < 60 && data.sample.at > s.at)
+    if (data.gpu && gpuView && data.gpu.view === gpuView) data.sample.gpu = data.gpu
     samples.push(data.sample)
     chart()
+    drawGpu(data.sample.gpu)
   }
 }
 export function reset() {
   $('modal').close()
   $('apps').replaceChildren()
   samples = []
+  gpuObserver.disconnect()
+  visibleGpu.clear()
+  gpuView = adapters = null
+  gpuCards()
   clearTimer()
   audio = music = inbox = null
   filter = ''

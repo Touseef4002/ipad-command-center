@@ -55,6 +55,13 @@ Check(restored?.Focus?.At(1099)==new Phase("Countdown",1100) && restored.Focus.A
 var sleep = new SleepTimer(1,5000);
 Check(sleep.Safe(5050,4000,true) && !sleep.Safe(4999,4000,true) && !sleep.Safe(6501,5000,true) &&
     !sleep.Safe(5000,1000,true) && !sleep.Safe(5000,4000,false),"sleep timer rejects early, late, stale and changed sessions");
+Check(GpuMonitor.Busiest([0,100,200],[700000,500100,100],1000000)==70 &&
+    GpuMonitor.Busiest([0],[950000],500000)==100 && GpuMonitor.Busiest([10],[10],1000)==0,
+    "busiest GPU engine, elapsed time, saturation and idle");
+Check(GpuMonitor.Busiest([5,-1],[0,100],1000)==null && GpuMonitor.Busiest([1],[5],0)==null &&
+    GpuMonitor.Busiest([],[],1000)==null,"unreadable or reset GPU clocks are unavailable");
+Check(config.Valid([new("Graphics","blue",[new("Activity","gpu"),new("CPU","cpu",Alternate:"gpu")])]) &&
+    !config.Valid([new("Test","blue",[new("Bad","macro",[new("gpu")])])]),"GPU is a read-only widget");
 var primary = config.Profiles[0];
 Check(config.Valid([new("Stats","mint",[new("CPU","cpu",Size:"wide",Alternate:"ram")])])
     && !config.Valid([new("Bad","mint",[new("CPU","cpu",Size:"unknown")])])
@@ -107,6 +114,7 @@ var received = "";
 while (!received.Contains("synced")) received += await Read();
 Check(received.Contains("sample") && received.Contains("audio") && received.Contains("inbox"),"sync includes metrics, audio and opt-in inbox");
 Check(received.Contains("Choose apps"),"inbox disabled by default");
+Check(!received.Contains("\"gpu\""),"GPU inactive on connection");
 lock (server.Gate) config.FollowApps["C:/Fixture.exe"] = primary.Id;
 Check(config.Match("D:/Fixture.exe")==null && !JsonSerializer.Serialize(config.Layout()).Contains("Fixture"),"exact private focus mappings");
 server.ForegroundChanged("C:/fixture.EXE");
@@ -138,6 +146,8 @@ Check(server.History.Count > 0 && server.History.Count <= 100,"bounded diagnosti
 if (measure)
 {
     await RunCommand("""{"id":8,"action":"mix","value":0}""","\"reply\":8");
+    if (args.Contains("--gpu")) await RunCommand("""{"id":9,"action":"gpu","value":1}""","\"reply\":9");
+    var traceGpu = args.Contains("--trace-gpu");
     using var process = System.Diagnostics.Process.GetCurrentProcess();
     var cpu = process.TotalProcessorTime;
     var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -148,12 +158,17 @@ if (measure)
         await ws.SendAsync("""{"action":"ping"}"""u8.ToArray(),WebSocketMessageType.Text,true,timeout.Token);
         var packet = await Read();
         bytes += Encoding.UTF8.GetByteCount(packet);
+        if (traceGpu && packet.Contains("\"gpu\""))
+        {
+            using var frame = JsonDocument.Parse(packet);
+            Console.WriteLine($"{DateTime.Now:HH:mm:ss.f} {frame.RootElement.GetProperty("gpu")}");
+        }
         process.Refresh();
         peak = Math.Max(peak,process.WorkingSet64);
     }
     var time = clock.Elapsed.TotalSeconds;
     Console.WriteLine($"Connected test process {time:F1}s: CPU {(process.TotalProcessorTime-cpu).TotalSeconds/time/Environment.ProcessorCount*100:F3}%, peak RS {peak/1048576d:F1} MiB, incoming {bytes/time:F0} B/s");
-    for (int id=9;id<=108;id++)
+    for (int id=10;id<=109;id++)
     {
         var payload = JsonSerializer.SerializeToUtf8Bytes(new { id, action="inbox", value=0 });
         var tick = clock.Elapsed.TotalMilliseconds;
@@ -170,6 +185,12 @@ await RunCommand("""{"id":112,"action":"countdown","value":10}""","Countdown");
 await RunCommand("""{"id":113,"action":"pomodoro"}""","Stop the current timer first");
 await RunCommand("""{"id":114,"action":"stopTimer"}""","\"timer\":null");
 Check(config.Focus==null,"stopped timer cleared");
+await RunCommand("""{"id":115,"action":"gpu","value":2}""","unavailable");
+await RunCommand("""{"id":116,"action":"gpu","value":1}""","\"view\":116");
+await RunCommand("""{"id":117,"action":"gpu","value":0}""","\"reply\":117");
+string hidden;
+do { hidden = await Read(); } while(!hidden.Contains("\"sample\""));
+Check(!hidden.Contains("\"gpu\""),"GPU samples stop after hiding");
 server.Revoke();
 try { while (ws.State == WebSocketState.Open) await Read(); }
 catch(WebSocketException) {}

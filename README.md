@@ -37,6 +37,14 @@ The media strip follows Windows. Tap the track to select a player or use support
 
 After pairing, choose **Notifications** on the Windows tray menu and **Load apps**. Grant Windows access only if desired. Select senders that currently have a notification and save. Previews are off by default. Replacing the paired browser clears sharing choices. This is a read-only mirror of up to 50 current alerts. Dismissed alerts and background iPad delivery are outside its scope.
 
+## GPU monitoring
+
+Open **System** for each supported GPU's name, utilization and up to 60 seconds of history. The first reading takes two samples. On a laptop you can see integrated and discrete graphics side by side. A percentage represents the busiest engine on that adapter. Zero means idle. A dash means there is no valid reading yet.
+
+For a smaller view, choose **Edit → Add tile → Tile action → GPU activity**, give the tile a label and save. You can also stack it behind another widget. The tile follows the busiest adapter and shows that adapter's name and graph. Tap it to see all GPUs. The Gaming template includes this tile. Existing profiles stay unchanged.
+
+GPU sampling uses Windows DXCore once per second while a GPU widget is visible. It stops when you scroll away, cover the dashboard with a dialog, hide the widget or disconnect. No vendor utility is required. Older versions of Windows or drivers without engine timing support show **GPU monitoring unavailable**. Reopen the view after a driver or adapter change.
+
 ## Profiles and routines
 
 In the tray, open **Approved actions** to add an executable and optional project folder, a folder, an HTTPS destination, or an application-specific shortcut. Only approve trusted software. The built-in Browser tile opens Bing and Downloads uses the Windows known folder.
@@ -56,6 +64,7 @@ The host requires Windows 11 x64 build 22621 or newer. A framework-dependent pub
 ```powershell
 dotnet build tests -c Release
 dotnet run --project tests -c Release -- --probe --tray --measure
+dotnet run --project tests -c Release -- --measure --gpu
 dotnet run --project tests -c Release -- --audio
 dotnet publish host -c Release -r win-x64 --self-contained false -o artifacts/portable
 ./packaging/Build.ps1
@@ -90,7 +99,7 @@ Run `dotnet run -c Release --project tests -- --desktop` to test the protocol an
 
 After pairing, open **Automatic profiles** in the PC tray. Select a profile, choose the app executable and save the mappings. Focus an approved app for 750 ms to switch decks. Choosing a profile manually pins it for the current connection. Tap **Pinned** to follow apps again. Pairing a new browser clears the mappings.
 
-In **Edit**, pick a tile and choose its size. CPU, memory, notifications, music and mixer widgets can share a slot. Tap **1/2** or **2/2** to change the visible widget. The editor previews the grid. Undo the latest size or stack change on that tile, or cancel to discard the entire draft. Save to keep the layout.
+In **Edit**, pick a tile and choose its size. CPU, memory, GPU activity, notifications, music and mixer widgets can share a slot. Tap **1/2** or **2/2** to change the visible widget. The editor previews the grid. Undo the latest size or stack change on that tile, or cancel to discard the entire draft. Save to keep the layout.
 
 ## Timers
 

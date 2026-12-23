@@ -11,7 +11,19 @@ async function check() {
   try {
     const page = await browser.newPage({viewport:{width:1180,height:820}})
     const errors = []
-    let everyday
+    let everyday, gpuView
+    const gpuChanges = []
+    page.on('websocket', ws => ws.on('framesent', ({payload}) => {
+      const cmd = JSON.parse(payload)
+      if (cmd.action === 'gpu') {
+        gpuChanges.push(cmd.value)
+        gpuView = cmd.value ? cmd.id : null
+      }
+    }))
+    async function expectGpu(value) {
+      for (let i=0;i<30 && gpuChanges.at(-1)!==value;i++) await page.waitForTimeout(50)
+      assert.equal(gpuChanges.at(-1),value)
+    }
     page.on('websocket', ws => ws.on('framereceived', ({payload}) => {
       const {layout} = JSON.parse(payload)
       if (layout) everyday = layout.profiles[0].id
@@ -26,8 +38,17 @@ async function check() {
     await page.waitForFunction(expected => document.querySelector('#code').textContent===expected,code)
     host.stdin.write('approve\n')
     await page.waitForSelector('#desk')
+    assert.deepEqual(gpuChanges,[])
     await page.click('[data-page=system]')
+    await expectGpu(1)
+    await page.waitForFunction(() => document.querySelector('#gpu0Value').textContent.includes('%') ||
+      document.querySelector('#gpu0Text').textContent.includes('unavailable'))
+    assert.ok(await page.locator('#system').evaluate(el => el.scrollHeight <= el.clientHeight),'tools below graphs fit on iPad landscape')
+    const names = await page.locator('#graphics p').allTextContents()
+    assert.ok(names.every(name=>name && !name.includes('Microsoft Basic Render Driver')))
+    if (!names[0].includes('unavailable')) await page.waitForFunction(()=>document.querySelector('#gpu0').getAttribute('d')?.includes('L'))
     await page.click('#timer')
+    await expectGpu(0)
     await page.fill('#minutesRow input','3')
     await page.click('#timerRun')
     await page.waitForSelector('#phase:text-is("Countdown")')
@@ -71,7 +92,7 @@ async function check() {
     await page.selectOption('[aria-label="Second widget"]','ram')
     await page.click('button:text-is("Undo size or stack")')
     assert.equal(await page.inputValue('[aria-label="Second widget"]'),'')
-    await page.selectOption('[aria-label="Second widget"]','ram')
+    await page.selectOption('[aria-label="Second widget"]','gpu')
     await page.selectOption('[aria-label="Add profile"]','Coding')
     await page.selectOption('[aria-label="Tile action"]','macro')
     await page.fill('[aria-label="Step value"]','10')
@@ -83,7 +104,12 @@ async function check() {
     await page.click('#cancel')
     await page.waitForSelector('#running',{state:'hidden'})
     await page.click('.stack[data-size=wide] .flip')
-    await page.waitForSelector('.stack [data-action=ram]')
+    await page.waitForSelector('.stack [data-action=gpu]')
+    await expectGpu(1)
+    await page.waitForFunction(() => !document.querySelector('.stack small').textContent.includes('Measuring'))
+    await page.click('.stack .flip')
+    await expectGpu(0)
+    await page.waitForSelector('.stack [data-action=cpu]')
     await page.selectOption('#profiles','1')
     await suggest()
     assert.equal(await page.inputValue('#profiles'),'1')
@@ -113,7 +139,31 @@ async function check() {
         }), 'grid at '+width)
       }
     }
+    await page.setViewportSize({width:1024,height:768})
+    await page.click('[data-page=system]')
+    await expectGpu(1)
+    await page.waitForFunction(()=>!document.querySelector('#gpu0Text').textContent.includes('Measuring'))
+    const fake = (view,stats) => page.evaluate(async ({view,stats})=>{
+      const {update}=await import('/dashboard.js')
+      update({sample:{at:Math.floor(Date.now()/1000),cpu:50,used:4,total:8},gpu:{view,...stats}})
+    },{view,stats})
+    await fake(gpuView,{adapters:[{name:'Example A',integrated:false},{name:'Example B',integrated:true}]})
+    await fake(gpuView,{usage:[12,83]})
+    assert.deepEqual(await page.locator('#graphics strong').allTextContents(),['12%','83%'])
+    await fake(gpuView-1,{adapters:[]})
+    assert.equal(await page.locator('#graphics .panel').count(),2)
+    await fake(gpuView,{adapters:[]})
+    assert.match(await page.textContent('#gpu0Text'),/unavailable/)
+    await page.click('[data-page=mixer]')
+    await expectGpu(0)
+    await page.setViewportSize({width:320,height:568})
+    await page.click('[data-page=system]')
+    await page.locator('#graphics').scrollIntoViewIfNeeded()
+    await expectGpu(1)
+    await page.locator('#system').evaluate(el => el.scrollTop=0)
+    await expectGpu(0)
     assert.deepEqual(errors,[])
+    console.log('PASS visible GPU monitoring, per-adapter charts, stale frames, stacks and fallback')
     console.log('PASS Edge pairing, inbox, mixer, desktop permissions, profiles, stacks, pinning, timers, cancellation, reconnect and responsive views')
   } finally { await browser.close() }
 }

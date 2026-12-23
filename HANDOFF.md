@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state · M6.1 Windows launchers, pre-release
+## Current state · M7 GPU monitoring, pre-release
 
 Baseline 2e7d31d includes the original PRD and both plan formats. M0 a20ba13 introduced the host and pairing. M1 ec8e325 added audio, metrics and notifications. M2 31008be added profiles, approved desktop actions and bounded routines. M3 adds app sessions and pins, startup, activity history and Windows packaging. See git log for the latest build. No public release or installation has been performed.
 
@@ -49,11 +49,19 @@ M6 was pushed as 65514dc. The user confirmed the iPad setup worked. Root Start-C
 
 The Windows PowerShell fixture covers starting with a closed client, repeated use, conflicting HTTPS routes and Funnel. Release build, tray signal, desktop checks and Edge passed. The actual portable host started, passed the loopback hostname check and exited via the helper. Its settings hash stayed unchanged. Each wrapper passed its action from a path with spaces. Live Tailscale up, Serve and down were left for the user's next run to avoid changing network state. The service stays installed. The iPad VPN connection must still be managed on the iPad.
 
+## M7 · Visible GPU monitoring
+
+M6.1 was pushed as 499643b. M7 adds named GPU charts on System and a stackable GPU activity tile. Existing layouts are unchanged. The Windows desktop Start shortcut already targets the updated portable build. MakeAppx validated unsigned 0.3.0.0. Start and stop of the published host preserved the existing pairing. No live Tailscale changes were made.
+
+- Release compiled with zero warnings. Native checks, the isolated tray and desktop tests, launcher fixtures and Edge passed. Edge exercised both detected cards, scrolling out of view, tile flips, modal suspension, stale messages, reconnects and the unavailable state. In the 1024 × 768 test both tool buttons fit below the graphs.
+- DXCore returned 14 discrete and 13 integrated hardware engines on the test laptop. It also reported a software renderer that the host excluded. During one low-load comparison the discrete GPU differed from Windows GPU Engine counters by 0.21 percentage points on average across 18 nearest-time pairs. The integrated GPU remained idle. Compare both by name under sustained workloads with Task Manager and test a driver restart. Older Windows builds may lack the engine queries.
+- Two 31-second loopback runs of the combined test host and client used 0.303% CPU with GPU hidden and 0.368% visible, 95.5 and 96.7 MiB peak working set, and 64 and 101 inbound payload bytes/s respectively. The longer release benchmark is still pending. Run the README measurement commands separately. Add `--trace-gpu` to the GPU run only for local diagnostics. All JavaScript and CSS total 17,996 bytes when individually gzipped.
+
 ## Next work in order
 
 1. On the actual private HTTPS origin test QR pairing and revocation in iPad Safari and Home Screen mode. Prove Calculator, music and keyboard volume feedback. Test Wi-Fi loss, lock, wake, app focus and rapid commands. Verify no input reaches a wrong window. This is a release blocker.
 2. With explicit local consent test notification filtering, removal, privacy and permission revocation, plus multiple media sessions and headset replacement mid-drag. Test sign-in toggle, backup, signed install, upgrade and uninstall on a clean account.
-3. Measure the PRD timing, reliability, CPU and RAM gates with the actual iPad. Resolve failures before calling P0 released. Continue P1 development separately from release validation. Next are visible-only GPU activity, optional local macro drafts and audio presets. See sections 11 and 12 of the plan.
+3. Measure the PRD timing, reliability, CPU and RAM gates with the actual iPad. Resolve failures before calling P0 released. Test the M7 System charts and a stacked GPU tile on the iPad. Continue P1 separately. M8 is audio presets and device switching, followed by coding activity and optional local macro drafts. See sections 11 and 12 of the plan.
 
 ## Resume here
 

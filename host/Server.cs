@@ -224,22 +224,32 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
         Music music = null!;
         Inbox inbox = null!;
         Mixer? mixer;
+        long gpuView;
         async Task Watch()
         {
             var round = 0;
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+            using var graphics = new GpuMonitor();
             do
             {
+                long view;
                 lock (host.Gate)
                 {
                     if (!Enabled || Environment.TickCount64 - heartbeat > 6000) return;
+                    view = gpuView;
+                }
+                var gpu = graphics.Tick(view);
+                lock (host.Gate)
+                {
+                    if (!Enabled) return;
                     mixer?.Refresh();
                     if (mixer?.Visible == true)
                     {
                         try { mixer.AppLevels(host.Config); }
                         catch { Send(new { groups = Array.Empty<object>(), unavailable = true }); }
                     }
-                    Send(new { sample = telemetry.Sample() });
+                    var sample = telemetry.Sample();
+                    Send(gpu == null || view != gpuView ? new { sample } : new { sample, gpu });
                 }
                 if (round == 0)
                 {
@@ -299,6 +309,9 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
                         break;
                     case "volume" or "mute" when mixer != null:
                         mixer.Set(cmd.Generation,cmd.Value,cmd.Action == "mute");
+                        break;
+                    case "gpu" when cmd.Value is 0 or 1:
+                        gpuView = cmd.Value == 1 ? cmd.Id : 0;
                         break;
                     case "mix" when mixer != null:
                         mixer.Visible = cmd.Value == 1;

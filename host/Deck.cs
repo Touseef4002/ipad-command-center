@@ -24,7 +24,7 @@ sealed partial class Settings
         if (profiles is not { Length: >= 1 and <= 12 }) return false;
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var ids = new HashSet<Guid>();
-        static bool Widget(string action) => action is "cpu" or "ram" or "music" or "bell" or "mixer";
+        static bool Widget(string action) => action is "cpu" or "ram" or "gpu" or "music" or "bell" or "mixer";
         bool Approved(string? action) => action is "calculator" or "browser" or "downloads" ||
             (action != null && Catalog.ContainsKey(action));
 
@@ -52,7 +52,7 @@ sealed partial class Settings
                     if (wait > 30) return false;
                 }
                 else if (tile.Steps != null || (!Approved(tile.Action) &&
-                    tile.Action is not ("music" or "bell" or "mixer" or "ram" or "cpu" or "switch" or "setup" or "wallpaper" or "timer"))) return false;
+                    !Widget(tile.Action) && tile.Action is not ("switch" or "setup" or "wallpaper" or "timer"))) return false;
             }
         }
         return true;

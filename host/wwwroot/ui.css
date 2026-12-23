@@ -47,7 +47,19 @@ section {flex:1}
 .panel {padding:24px;background:var(--panel);border-radius:18px}
 h2 {margin:0;font-size:20px;letter-spacing:-.35px}
 .panel h2 {margin-bottom:16px}
-#system {display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#system,#graphics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#graphics {grid-column:1/-1}
+#graphics > :only-child {grid-column:1/-1}
+#graphics svg {color:#ffbb80}
+.tile[data-action=gpu] {--tile:#ffbb80;gap:4px}
+.tile[data-action=gpu] small {margin-top:0}
+#graphics .panel:nth-child(even) svg {color:#c7a6ff}
+#system .panel {position:relative;display:flex;flex-direction:column;min-width:0;padding:clamp(14px,2.3vh,24px)}
+#system .panel h2 {margin-bottom:6px}
+#system .panel strong {font-size:clamp(32px,4.8vh,46px);font-variant-numeric:tabular-nums}
+#system .panel small {position:absolute;right:18px;top:18px}
+#system .panel p {overflow-wrap:anywhere}
+#system .panel svg {contain:size;flex:1;min-height:48px;height:0;margin:13px 0 0}
 .panel strong {font-size:44px}
 .panel p,.panel small {color:var(--soft)}
 .panel svg {display:block;width:100%;height:clamp(80px,20vh,260px);background:repeating-linear-gradient(#ffffff12 0 1px,transparent 1px 25%);margin:24px 0 12px;color:var(--mint)}
@@ -76,7 +88,8 @@ article small {display:block;margin:4px 0}
   header,nav {gap:8px}
   nav button {font-size:14px;gap:6px}
   #desk {gap:14px;padding-top:14px}
-  #system {grid-template-columns:1fr}
+  #system,#graphics {grid-template-columns:minmax(0,1fr)}
+  #system .panel svg {min-height:85px}
   footer {flex-wrap:wrap;gap:4px;padding:10px}
   #track {width:calc(100% - 158px)}
   .transport {gap:0}
@@ -166,5 +179,6 @@ section {overflow-y:auto;min-height:0}
   #sceneTools {padding-bottom:0;border:0}
 }
 #wallStatus {color:var(--soft);line-height:1.45}
-#system {grid-template-rows:minmax(min-content,1fr) auto}
+#system {grid-template-rows:repeat(2,minmax(min-content,1fr)) auto}
 @media(max-width:760px){#system{grid-template-rows:auto}}
+@media(max-width:370px){#system .panel h2{font-size:16px}#system .panel small{font-size:11px;right:12px;top:15px}}
