@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state · M6 implementation, pre-release
+## Current state · M6.1 Windows launchers, pre-release
 
 Baseline 2e7d31d includes the original PRD and both plan formats. M0 a20ba13 introduced the host and pairing. M1 ec8e325 added audio, metrics and notifications. M2 31008be added profiles, approved desktop actions and bounded routines. M3 adds app sessions and pins, startup, activity history and Windows packaging. See git log for the latest build. No public release or installation has been performed.
 
@@ -42,6 +42,12 @@ M5 was pushed as 33cecf4. M6 adds System and tile timer controls, persisted coun
 The Release build passed with no warnings. A new 31-second loopback sample on this PC averaged 0.295% total CPU, peaked at 93.2 MiB combined working set, received 64 payload bytes/s and reached 0.47 ms p95 across 100 close-inbox commands. The six JS and CSS files total 47,282 bytes raw and 16,808 bytes when individually gzipped in Node. Compression is a size estimate. These measurements do not establish iPad performance.
 
 MakeAppx validated unsigned version 0.2.0.0. The ignored artifacts/portable directory contains a framework-dependent build. This PC currently has ASP.NET Core 10 in the local SDK only. Exit any previous tray instance before running Start-Preview.cmd from the clone. Do not replace a live preview's binaries. The launcher was checked with an older tray instance already active. The browser tests run the new host code in isolation.
+
+## M6.1 · Start and stop shortcuts
+
+M6 was pushed as 65514dc. The user confirmed the iPad setup worked. Root Start-Command-Center.cmd and Stop-Command-Center.cmd call scripts/CommandCenter.ps1. Matching shortcuts on the user's Windows desktop point at the checkout. Keep artifacts/portable up to date. Republish after pulling the shutdown change on other PCs. The Windows host and the helper share a per-process exit event. Repeated Start and Stop are safe.
+
+The Windows PowerShell fixture covers starting with a closed client, repeated use, conflicting HTTPS routes and Funnel. Release build, tray signal, desktop checks and Edge passed. The actual portable host started, passed the loopback hostname check and exited via the helper. Its settings hash stayed unchanged. Each wrapper passed its action from a path with spaces. Live Tailscale up, Serve and down were left for the user's next run to avoid changing network state. The service stays installed. The iPad VPN connection must still be managed on the iPad.
 
 ## Next work in order
 

@@ -8,6 +8,14 @@ A private Windows 11 controller for iPad Safari. The Windows tray host owns acti
 
 Exit any older Command Center from the tray first. For a portable ZIP, extract all files together and run **CommandCenter.exe**. The build shares the x64 .NET 10 Desktop and ASP.NET Core runtimes. With a local checkout and a published `artifacts/portable` folder, **Start-Preview.cmd** also supports a private SDK in `.local/dotnet`. Publish again after changing source files.
 
+### One-click controls on Windows
+
+After pairing over Tailscale, double-click **[Start-Command-Center.cmd](Start-Command-Center.cmd)** in the checkout. It connects Tailscale, starts or reuses the published host and checks the private HTTPS route. Connect Tailscale on the iPad and open the dashboard. You can create desktop shortcuts to both files. Keep the scripts in the checkout.
+
+Double-click **[Stop-Command-Center.cmd](Stop-Command-Center.cmd)** to exit the local tray host, remove its Serve route and disconnect Tailscale on the PC. This disconnects other Tailscale traffic on the PC too. If other Serve routes remain, the script leaves the network connected. It leaves the installed service, sign-in, saved pairing, iPad connection and optional companion apps alone.
+
+Use the default Windows Tailscale installation and a current portable publish. An older host needs to be exited once through its tray menu. The launchers use Windows PowerShell with a process-only RemoteSigned policy. They leave the window open on errors. **Start-Preview.cmd** still opens only the host and leaves Tailscale alone.
+
 ## Run from source
 
 Use the .NET 10 SDK on Windows 11 x64. From this checkout run:
@@ -62,6 +70,8 @@ npm install --prefix .local --ignore-scripts playwright-core
 $env:NODE_PATH=(Resolve-Path .local/node_modules).Path
 node tests/browser.cjs
 ```
+
+Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/Launcher.ps1` to test launcher decisions using simulated processes and network state. The existing `--tray` check exercises the local exit signal.
 
 The package script downloads the Windows SDK build tools with NuGet. Its default MSIX is unsigned for validation. For installation, supply a trusted code-signing certificate from CurrentUser/My using `-CertificateThumbprint` and a four-part `-Version`. Use the same signing identity for upgrades. Never commit certificates or settings.
 

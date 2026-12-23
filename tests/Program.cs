@@ -185,7 +185,8 @@ if (args.Contains("--tray"))
             timer.Stop();
             using var viewer = new HttpClient();
             Check((await viewer.GetStringAsync(Server.Local)).Contains("Command Center"),"WinForms tray startup");
-            tray.ExitThread();
+            using var quit = EventWaitHandle.OpenExisting($@"Local\iPadCommandCenter.Exit.{Environment.ProcessId}");
+            Check(quit.Set(),"local launcher exit signal");
         };
         timer.Start();
         System.Windows.Forms.Application.Run(tray);

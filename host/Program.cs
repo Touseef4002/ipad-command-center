@@ -43,6 +43,9 @@ sealed partial class Tray : ApplicationContext
     readonly Server server;
     readonly WebApplication app;
     volatile bool locked;
+    readonly EventWaitHandle quit = new(false, EventResetMode.AutoReset,
+        $@"Local\iPadCommandCenter.Exit.{Environment.ProcessId}", new NamedWaitHandleOptions { CurrentUserOnly = true });
+    readonly RegisteredWaitHandle quitRegistration;
 
     public Tray(Settings config)
     {
@@ -82,6 +85,10 @@ sealed partial class Tray : ApplicationContext
             ContextMenuStrip = menu, Visible = true };
         icon.DoubleClick += (_,_) => Connect();
         SystemEvents.SessionSwitch += SessionChanged;
+        quitRegistration = ThreadPool.RegisterWaitForSingleObject(quit, (_,_) => {
+            try { ui.BeginInvoke(ExitThread); }
+            catch (InvalidOperationException) when (ui.IsDisposed) { }
+        }, null, Timeout.Infinite, true);
         if (settings.Device == null) ui.BeginInvoke(Connect);
     }
 
@@ -168,6 +175,8 @@ sealed partial class Tray : ApplicationContext
 
     protected override void ExitThreadCore()
     {
+        quitRegistration.Unregister(null);
+        quit.Dispose();
         SystemEvents.SessionSwitch -= SessionChanged;
         server.ViewerChanged -= WatchForeground;
         Unwatch();
