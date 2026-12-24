@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state · M7 GPU monitoring, pre-release
+## Current state · M8 audio presets and playback outputs, pre-release
 
 Baseline 2e7d31d includes the original PRD and both plan formats. M0 a20ba13 introduced the host and pairing. M1 ec8e325 added audio, metrics and notifications. M2 31008be added profiles, approved desktop actions and bounded routines. M3 adds app sessions and pins, startup, activity history and Windows packaging. See git log for the latest build. No public release or installation has been performed.
 
@@ -57,12 +57,21 @@ M6.1 was pushed as 499643b. M7 adds named GPU charts on System and a stackable G
 - DXCore returned 14 discrete and 13 integrated hardware engines on the test laptop. It also reported a software renderer that the host excluded. During one low-load comparison the discrete GPU differed from Windows GPU Engine counters by 0.21 percentage points on average across 18 nearest-time pairs. The integrated GPU remained idle. Compare both by name under sustained workloads with Task Manager and test a driver restart. Older Windows builds may lack the engine queries.
 - Two 31-second loopback runs of the combined test host and client used 0.303% CPU with GPU hidden and 0.368% visible, 95.5 and 96.7 MiB peak working set, and 64 and 101 inbound payload bytes/s respectively. The longer release benchmark is still pending. Run the README measurement commands separately. Add `--trace-gpu` to the GPU run only for local diagnostics. All JavaScript and CSS total 17,996 bytes when individually gzipped.
 
+## M8 · Audio presets and playback outputs
+
+M7 was pushed as 5298a5b. Open **Mixer → Outputs & presets** on the iPad. The PC stores up to 12 named mixes, checks the saved output and reports missing apps. Per-app mute uses the same groups as the faders. The manual route opens Windows Sound settings. Optional switching is off until the user selects SoundVolumeView and approves outputs in the tray. No copy was detected or installed on this PC.
+
+- Release built with zero warnings and errors. The desktop, tray, launcher, authorization, preset persistence, partial results and fixed-argument checks passed. Windows reported two active outputs. Checks.exe captured the real default and changed only its own silent session, verified volume and mute, and restored both. A mismatched preset failed before writing.
+- Edge tested saving, reopening, duplicate names, manual output selection guidance, disconnected devices, removal and the narrow panel using isolated settings. A simulated output change verified drag cancellation. No actual master level, user app mix or playback device was changed. Test a full restore, an approved device switch with the utility, delayed callbacks and unplugging a headset during restore on hardware before release.
+- The 30.6-second loopback run with Mixer and GPU hidden used 0.296% total CPU, 94.8 MiB peak working set for the test host and client together, 78 incoming payload bytes/s and 1.01 ms p95 for 100 close-inbox acknowledgements. The JS and CSS total 20,305 bytes when individually gzipped in Node, including 1,794 bytes for the on-demand presets module. These are local measurements.
+- Updated the portable build and checked its asset hashes. MakeAppx validated unsigned 0.4.0.0. The published host served the new module and exited with its settings hash unchanged. Use Windows PowerShell 5.1 as the shortcuts do. A separate PowerShell 7.7 loopback host-header check failed. No live Tailscale configuration changes were made.
+
 ## Next work in order
 
 1. On the actual private HTTPS origin test QR pairing and revocation in iPad Safari and Home Screen mode. Prove Calculator, music and keyboard volume feedback. Test Wi-Fi loss, lock, wake, app focus and rapid commands. Verify no input reaches a wrong window. This is a release blocker.
 2. With explicit local consent test notification filtering, removal, privacy and permission revocation, plus multiple media sessions and headset replacement mid-drag. Test sign-in toggle, backup, signed install, upgrade and uninstall on a clean account.
-3. Measure the PRD timing, reliability, CPU and RAM gates with the actual iPad. Resolve failures before calling P0 released. Test the M7 System charts and a stacked GPU tile on the iPad. Continue P1 separately. M8 is audio presets and device switching, followed by coding activity and optional local macro drafts. See sections 11 and 12 of the plan.
+3. Measure the PRD timing, reliability, CPU and RAM gates with the actual iPad. Resolve failures before calling P0 released. Test the M7 System charts and a stacked GPU tile on the iPad. Continue P1 separately. M9 is GitHub and Codex activity, followed by optional local macro drafts. See sections 11 and 12 of the plan.
 
 ## Resume here
 
-Read [architecture](ARCHITECTURE.md), [requirements](docs/PRD.md) and [plan](docs/ipad-command-center-plan.md). Run the README checks. Continue in this clone on main. After every milestone update both root docs, commit, push and verify origin/main matches HEAD. Use git log for exact milestone SHAs. Keep keys, live examples and local paths private.
+Read [architecture](ARCHITECTURE.md), [requirements](docs/PRD.md) and [plan](docs/ipad-command-center-plan.md). Run the README checks. Continue in this clone on main. After every major milestone, run the relevant tests and verify the build. Update ARCHITECTURE.md and HANDOFF.md, commit with a descriptive message and push to GitHub. Verify origin/main matches HEAD and report the remote commit hash. Use git log for exact milestone SHAs. Keep keys, live examples and local paths private.

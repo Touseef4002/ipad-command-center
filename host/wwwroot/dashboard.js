@@ -164,7 +164,14 @@ export function fader(slider,apply) {
   }
   slider.onchange = () => apply(Number(slider.value))
 }
-for (const s of document.querySelectorAll('.master')) fader(s,value => send('volume',{value,generation:audio.generation}))
+for (const s of document.querySelectorAll('.master')) {
+  let generation
+  s.onpointerdown = s.onkeydown = () => { generation = audio?.generation }
+  fader(s,value => {
+    if (generation != null && generation !== audio?.generation) s.value = audio?.level ?? 0
+    else send('volume',{value,generation:audio.generation})
+  })
+}
 
 let gpuView, adapters
 const visibleGpu = new Set()
@@ -302,6 +309,13 @@ function build() {
   timer.onclick = () => openTimer(music)
   $('system').append(timer,wall)
 }
+let mixes
+$('mixPanel').onclick = async () => {
+  try {
+    mixes ??= await import('./mixes.js')
+    if (!$('desk').hidden && !$('mixer').hidden && !$('modal').open) mixes.open()
+  } catch { notice('Could not load audio presets') }
+}
 function renderGroups(data) {
   const list = $('apps')
   if (data.generation !== audio?.generation && !data.unavailable) return
@@ -318,14 +332,21 @@ function renderGroups(data) {
       const slider = elem('input')
       slider.type = 'range'
       slider.setAttribute('aria-label',group.name+' volume')
-      row.append(elem('b',group.name),slider,elem('output',null,'level'),elem('button'))
+      row.append(elem('b',group.name),slider,elem('output',null,'level'),elem('button',null,'appMute'),elem('button',null,'pin'))
     }
-    const pin = row.querySelector('button')
+    const pin = row.querySelector('.pin')
+    const mute = row.querySelector('.appMute')
     const slider = row.querySelector('input')
     const opts = {app:group.id,generation:data.generation}
     slider.disabled = group.value == null
     if (!slider.matches(':active')) slider.value = group.value ?? 0
     row.querySelector('output').textContent = group.value == null ? 'Off' : group.value+'%'
+    const mixed = group.value != null && group.muted == null
+    mute.disabled = group.value == null
+    mute.textContent = mixed ? 'Mixed' : group.muted ? 'Unmute' : 'Mute'
+    mute.setAttribute('aria-label',(group.muted ? 'Unmute ' : 'Mute ')+group.name)
+    mute.setAttribute('aria-pressed',mixed ? 'mixed' : !!group.muted)
+    mute.onclick = () => send('appMute',{...opts,value:group.muted ? 0 : 1})
     pin.textContent = group.pinned ? 'Unpin' : 'Pin'
     pin.setAttribute('aria-label',pin.textContent+' '+group.name)
     pin.onclick = () => send('pin',opts)
@@ -336,6 +357,7 @@ function renderGroups(data) {
 }
 export function update(data) {
   if (data.reply) desktop?.reply(data)
+  if (data.reply || data.audio) mixes?.update(data)
   timerUpdate(data)
   if (data.synced) observeGpu()
   if (data.synced && !$('mixer').hidden) send('mix',{value:1})

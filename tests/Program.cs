@@ -14,7 +14,9 @@ static void Check(bool value, string label)
 }
 if (args.Contains("--browser"))
 {
-    var settings = new Settings();
+    var settings = new Settings { Presets = [
+        new(Guid.NewGuid(),"Disconnected fixture","offline","Offline output",50,false,[])
+    ] };
     string? challenge = null;
     var fixture = new Server(settings, () => {}, () => true, (key, code) => {
         challenge = key;
@@ -72,15 +74,41 @@ Check(!config.Valid([new("Test","mint",[new("Bad","arbitrary-path")])]),"unappro
 Check(!config.Valid([new("Test","mint",[new("Bad","macro",[new("wait",25),new("wait",10)])])]),"wait budget");
 Check(!config.Valid([new("Test","mint",[new("Bad","macro",Enumerable.Repeat(new Step("wait",1),9).ToArray())])]),"eight step limit");
 Check(!Actions.Valid(new("Link","Link","file:///C:/","")),"link scheme");
-var groups = Mixer.Group(new() {{"missing","Offline"}}, [("a","A",21),("a","A",55),("b","B",37)]);
+var groups = Mixer.Group(new() {{"missing","Offline"}}, [("a","A",21,false),("a","A",55,true),("b","B",37,true)]);
+Check(groups[1].Muted==null && groups[2].Muted==true,"mixed and uniform app mute states");
 Check(groups.Length==3 && groups[0].Value==null && groups[1].Value==55 && groups[1].Count==2 && groups[2].Value==37,"per-app grouping and offline pins");
-var replaced = new Settings { AllowWallpaper=true, KeyboardApp="fixture",Preview=true,Sources=["sample"] };
+static void Reject(Action attempt,string label)
+{
+    try { attempt(); }
+    catch (ActionFailure) { Check(true,label); return; }
+    throw new Exception(label);
+}
+var speakers = new Playback("test render endpoint","Desk");
+var switcher = new OutputSwitcher(Path.Combine(Path.GetTempPath(),"SoundVolumeView.exe"),"fixture",[speakers.Id]);
+var start = switcher.Command(speakers);
+Check(!start.UseShellExecute && start.ArgumentList.SequenceEqual(["/SetDefault",speakers.Endpoint,"1"]),
+    "only fixed multimedia switch arguments");
+Reject(()=>switcher.Command(new Playback("other","Desk")),"same display name cannot bypass approval");
+Reject(()=>(switcher with {Path="SoundVolumeView.exe"}).Command(speakers),"no utility lookup on PATH");
+var fixtureMix = new AudioPreset(Guid.NewGuid(),"Desk",speakers.Id,speakers.Name,45,true,
+    [new(Pairing.Digest("A"),33,true),new(Pairing.Digest("B"),99,false),new(Pairing.Digest("C"),60,null)]);
+var saved = new Settings { Presets=[fixtureMix] };
+Check(saved.PresetName("  Headphones ")=="Headphones","trim preset name");
+Reject(()=>saved.PresetName("desk"),"duplicate preset refused");
+Reject(()=>saved.PresetName("  "),"blank preset refused");
+Reject(()=>(fixtureMix with {Level=101}).Validate(),"unsafe saved volume refused");
+try { saved.StorePresets([],()=>throw new IOException()); } catch (IOException) { }
+var loaded = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(saved))!.Presets.Single();
+Check(loaded.Muted && loaded.Apps.SequenceEqual(fixtureMix.Apps),"preset rollback and mute persistence");
+Check(loaded.ApplyApps(a=>a.Muted).Contains("Apps set 1 · 1 inactive · 1 unconfirmed") &&
+    loaded.ApplyApps(_=>true)=="Preset applied","inactive and failed restores counted separately");
+var replaced = new Settings { Switcher=switcher, AllowWallpaper=true, KeyboardApp="fixture",Preview=true,Sources=["sample"] };
 replaced.FollowApps["C:/Fixture.exe"] = primary.Id;
 var swap = new Pairing(replaced,()=>{},()=>now);
 var offer = swap.Begin()!.Value;
 swap.Decide(offer.key,true);
 Check(!string.IsNullOrEmpty(swap.Claim(offer.key)) && !replaced.AllowWallpaper && replaced.KeyboardApp==null &&
-    replaced.Sources.Length==0 && !replaced.Preview && replaced.FollowApps.Count==0,"new pairing clears desktop grants");
+    replaced.Sources.Length==0 && !replaced.Preview && replaced.Switcher==null && replaced.FollowApps.Count==0,"new pairing clears desktop grants");
 var codeKey = "";
 var server = new Server(config, () => {}, () => true, (key,_) => codeKey = key);
 await using var app = server.Build(0);
@@ -191,6 +219,11 @@ await RunCommand("""{"id":117,"action":"gpu","value":0}""","\"reply\":117");
 string hidden;
 do { hidden = await Read(); } while(!hidden.Contains("\"sample\""));
 Check(!hidden.Contains("\"gpu\""),"GPU samples stop after hiding");
+await RunCommand("""{"id":118,"action":"mix","value":0}""","\"reply\":118");
+await RunCommand("""{"id":119,"action":"mixOptions"}""","Open Mixer first");
+await RunCommand("""{"id":120,"action":"mix","value":1}""","\"reply\":120");
+await RunCommand("""{"id":121,"action":"saveMix","name":"Stale","generation":-1}""","Output changed");
+await RunCommand(JsonSerializer.Serialize(new {id=122,action="appMute",app=speakers.Id,value=2}),"unavailable");
 server.Revoke();
 try { while (ws.State == WebSocketState.Open) await Read(); }
 catch(WebSocketException) {}
@@ -223,6 +256,7 @@ if (args.Contains("--probe"))
     try {
         using var dev = new MMDeviceEnumerator();
         using var output = dev.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+        Console.WriteLine("Active playback outputs: " + Playback.Active(dev).Count);
         Console.WriteLine("Volume readable: " + (output.AudioEndpointVolume.MasterVolumeLevelScalar >= 0));
     } catch(Exception e) { Console.WriteLine("Audio unavailable: " + e.GetType().Name); }
     try {
@@ -259,18 +293,24 @@ if (args.Contains("--audio"))
     var options = new Settings();
     mixer.AppLevels(options);
     Check(level != null,"isolated silent session found");
-    var before = level!.Value;
+    var initial = mixer.Capture(options,"Local check");
+    var own = initial.Apps.Single(a=>a.Id==ownId);
+    Check(own.Level==level && own.Muted.HasValue && initial.Output==Playback.Key(output.ID) &&
+        initial.Muted==output.AudioEndpointVolume.Mute,"capture active output and app mute");
+    Reject(()=>mixer.Restore(options,initial with {Output="wrong"}),"wrong device refused before writes");
     try
     {
         mixer.AppLevels(options,generation,ownId,35);
         Check(level == 35,"only test session set and read back at 35%");
+        var muted = mixer.AppLevels(options,generation,ownId,mute:!own.Muted!.Value);
+        Check(muted.Single(g=>g.Id==ownId).Muted!=own.Muted,"mute toggle read back on test session");
         mixer.AppLevels(options,generation,ownId,null,()=>{});
         Check(options.Pins.ContainsKey(ownId),"pin active session");
     }
     finally
     {
-        mixer.AppLevels(options,generation,ownId,before);
-        Check(level==before,"test session restored");
+        Check(mixer.RestoreApp(own)==true && mixer.AppLevels(options).Single(g=>g.Id==ownId).Muted==own.Muted &&
+            level==own.Level,"test session level and mute restored");
         sound.Stop();
     }
 }

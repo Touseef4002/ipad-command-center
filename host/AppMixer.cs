@@ -15,22 +15,24 @@ sealed partial class Mixer
     Level[]? lastGroups;
     public bool Visible { get; set; }
 
-    internal sealed record Level(string Id,string Name,int? Value,int Count,bool Pinned);
+    internal sealed record Level(string Id,string Name,int? Value,int Count,bool Pinned,bool? Muted);
 
-    internal static Level[] Group(Dictionary<string,string> pins, List<(string Id,string Name,int Value)> levels)
+    internal static Level[] Group(Dictionary<string,string> pins, List<(string Id,string Name,int Value,bool Muted)> levels)
     {
-        var result = pins.ToDictionary(k=>k.Key,k=>new Level(k.Key,k.Value,null,0,true));
-        foreach (var (id,name,value) in levels)
+        var result = pins.ToDictionary(k=>k.Key,k=>new Level(k.Key,k.Value,null,0,true,null));
+        foreach (var (id,name,value,muted) in levels)
         {
             var prior = result.GetValueOrDefault(id);
-            result[id] = new(id,name,Math.Max(value,prior?.Value ?? 0),(prior?.Count ?? 0)+1,pins.ContainsKey(id));
+            result[id] = new(id,name,Math.Max(value,prior?.Value ?? 0),(prior?.Count ?? 0)+1,pins.ContainsKey(id),
+                prior?.Value == null || prior.Muted == muted ? muted : null);
         }
         return result.Values.OrderByDescending(v=>v.Pinned).ThenBy(v=>v.Name).Take(48).ToArray();
     }
 
-    public void AppLevels(Settings state, int version = -1, string? target = null, int? value = null, Action? save = null)
+    public Level[] AppLevels(Settings state, int version = -1, string? target = null, int? value = null,
+        Action? save = null, bool? mute = null)
     {
-        if (!Visible) return;
+        if (!Visible) throw new InvalidOperationException();
         if (target != null && (changed || version != generation || value is < 0 or > 100))
             throw new InvalidOperationException();
         if (target == null && output != null && !changed)
@@ -60,17 +62,22 @@ sealed partial class Mixer
                     or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.COMException) { }
             }
         }
-        List<(string Id,string Name,int Value)> levels = [];
+        List<(string Id,string Name,int Value,bool Muted)> levels = [];
         foreach (var (id,name,session) in channels)
         {
-            if (changed) return;
+            if (changed) throw new ActionFailure("Output changed. Refresh the mixer.");
+            if (target != null && session.State != AudioSessionState.AudioSessionStateActive) continue;
             var level = session.SimpleAudioVolume;
-            if (target == id && value.HasValue) level.Volume = value.Value / 100f;
-            levels.Add((id,name,(int)Math.Round(level.Volume * 100)));
+            if (target == id)
+            {
+                if (value.HasValue) level.Volume = value.Value / 100f;
+                if (mute.HasValue) level.Mute = mute.Value;
+            }
+            levels.Add((id,name,(int)Math.Round(level.Volume * 100),level.Mute));
         }
         if (target != null)
         {
-            if (value == null)
+            if (value == null && mute == null)
             {
                 var old = state.Pins;
                 var pins = new Dictionary<string,string>(old);
@@ -82,8 +89,9 @@ sealed partial class Mixer
                 state.Pins = pins;
                 try { save!(); } catch { state.Pins = old; throw; }
             }
-            else if (!levels.Any(l=>l.Id==target) || levels.Any(l=>l.Id==target && Math.Abs(l.Value-value.Value)>1))
-                throw new ActionFailure("App volume unconfirmed");
+            else if (!levels.Any(l=>l.Id==target) || levels.Any(l=>l.Id==target &&
+                ((value.HasValue && Math.Abs(l.Value-value.Value)>1) || (mute.HasValue && l.Muted!=mute))))
+                throw new ActionFailure("App audio change unconfirmed");
         }
         var groups = Group(state.Pins, levels);
         if (lastGroups == null || !groups.SequenceEqual(lastGroups) || target != null)
@@ -91,6 +99,7 @@ sealed partial class Mixer
             send(new { groups, generation });
             lastGroups = groups;
         }
+        return groups;
     }
 
     public void ReleaseChannels(bool reset = true)

@@ -208,7 +208,8 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
                 try
                 {
                     await Dispatch(cmd);
-                    if (cmd.Action is "mute" or "volume" or "level" or "pin" or "next" or "previous"
+                    if (cmd.Action is "mute" or "volume" or "level" or "appMute" or "pin" or "next" or "previous"
+                        or "saveMix" or "deleteMix" or "applyMix" or "output" or "soundSettings"
                         or "play" or "pause" or "seek" or "save" or "cancel")
                         host.Record(cmd.Action,start,"Dispatched");
                 }
@@ -283,9 +284,15 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
         }
 
         record Command(long Id, string Action, int Value, int Generation, int Revision,
-            int Profile, int Index, Profile[]? Profiles, string? App, SceneOptions? Scene);
+            int Profile, int Index, Profile[]? Profiles, string? App, SceneOptions? Scene,
+            string? Name, Guid Preset, string? Output);
         async Task Dispatch(Command cmd)
         {
+            if (cmd.Action is "mixOptions" or "saveMix" or "deleteMix" or "applyMix" or "output" or "soundSettings")
+            {
+                await AudioOptions(cmd);
+                return;
+            }
             if (cmd.Action is "wallState" or "wallPreview" or "wallKeep" or "wallRevert" or "keyboardState" or "keyboardSet")
             {
                 await Desktop(cmd);
@@ -316,6 +323,9 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
                     case "mix" when mixer != null:
                         mixer.Visible = cmd.Value == 1;
                         mixer.ReleaseChannels();
+                        break;
+                    case "appMute" when mixer?.Visible == true && cmd.App is { Length: 64 } && cmd.Value is 0 or 1:
+                        mixer.AppLevels(host.Config,cmd.Generation,cmd.App,mute:cmd.Value == 1);
                         break;
                     case "level" or "pin" when mixer?.Visible == true && cmd.App is { Length: 64 }:
                         mixer.AppLevels(host.Config, cmd.Generation, cmd.App,

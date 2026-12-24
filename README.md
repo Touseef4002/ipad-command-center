@@ -55,6 +55,18 @@ Choose **Edit** on the tablet to manage profiles and actions. Templates show Set
 
 Open Mixer while an app is playing. Sessions for the same executable are grouped. The displayed value is the highest session level. Adjusting it sets all matching sessions to the same value. Pin up to six apps. Pins remain visible when inactive. Changing output devices refreshes the list.
 
+Use **Mute** or **Unmute** beside an app. **Mixed** means only some sessions are muted. Tap it to mute them all.
+
+### Audio presets and outputs
+
+1. Set up the mix on the current Windows playback device. Open **Mixer → Outputs & presets**, enter a name and tap **Save**. Keep up to 12 presets on this PC.
+2. Tap **Apply** to restore master volume, master mute and the saved app levels and mutes. A saved **Mixed** group leaves each session's mute state alone. Closed apps are skipped. The result counts any inactive or unconfirmed apps.
+3. For another device, tap **Open sound settings on PC**, select the output in Windows, then tap **Refresh**. A disconnected device must reconnect before its preset can run.
+
+For optional one-tap switching, open **Audio outputs** in the PC tray after pairing. Choose your own trusted copy of [SoundVolumeView](https://www.nirsoft.net/utils/sound_volume_view.html), check the outputs to allow and save. **Use output** changes the multimedia default. **Switch & apply** also restores the saved mix once Windows confirms the output. Apps with their own audio routing may stay on the old device. Reselect the utility after an update. **Disable switching → Save** or pairing a new browser clears approval.
+
+### Startup and history
+
 The tray also offers optional **Start at sign-in** and **Recent actions**. Startup is off by default. Remove startup registration before moving a portable build. History is local to this run. **Clear history** empties it immediately.
 
 ## Build and check
