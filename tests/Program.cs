@@ -36,7 +36,15 @@ if (args.Contains("--browser"))
     return;
 }
 if (args.Contains("--desktop")) await DesktopChecks.Run();
+if (args.Contains("--activity")) await ActivityChecks.Run(Check);
 var measure = args.Contains("--measure");
+var publicAccess = new GitHubAccess(["Touseef4002/ipad-command-center"],null);
+if (args.Contains("--github") && !measure)
+{
+    var feed = new GitHubFeed(publicAccess,GitHubFeed.Client);
+    var publicRepo = (await feed.Poll(DateTimeOffset.UtcNow.ToUnixTimeSeconds(),default)).Single();
+    Check(publicRepo.Build.Error==null && publicRepo.Build.Status!=null,"live public Actions status");
+}
 var now = DateTimeOffset.UtcNow;
 var config = new Settings();
 var pair = new Pairing(config, () => {}, () => now);
@@ -102,13 +110,18 @@ var loaded = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(saved
 Check(loaded.Muted && loaded.Apps.SequenceEqual(fixtureMix.Apps),"preset rollback and mute persistence");
 Check(loaded.ApplyApps(a=>a.Muted).Contains("Apps set 1 · 1 inactive · 1 unconfirmed") &&
     loaded.ApplyApps(_=>true)=="Preset applied","inactive and failed restores counted separately");
-var replaced = new Settings { Switcher=switcher, AllowWallpaper=true, KeyboardApp="fixture",Preview=true,Sources=["sample"] };
+Reject(()=>GitHubAccess.Create(["a/.."],"",null),"reject unsafe repository path");
+Check(config.Valid([new("Dev","blue",[new("Checks","github",Alternate:"codex")])]) &&
+    !config.Valid([new("Dev","blue",[new("Run","macro",[new("github")])])]),"activity widgets are read-only");
+var replaced = new Settings { Activity=new(new(["example/demo"],null),true), Switcher=switcher, AllowWallpaper=true,
+    KeyboardApp="fixture",Preview=true,Sources=["sample"] };
 replaced.FollowApps["C:/Fixture.exe"] = primary.Id;
 var swap = new Pairing(replaced,()=>{},()=>now);
 var offer = swap.Begin()!.Value;
 swap.Decide(offer.key,true);
 Check(!string.IsNullOrEmpty(swap.Claim(offer.key)) && !replaced.AllowWallpaper && replaced.KeyboardApp==null &&
-    replaced.Sources.Length==0 && !replaced.Preview && replaced.Switcher==null && replaced.FollowApps.Count==0,"new pairing clears desktop grants");
+    replaced.Sources.Length==0 && !replaced.Preview && replaced.Switcher==null && replaced.FollowApps.Count==0 &&
+    replaced.Activity==new ActivitySettings(),"new pairing clears desktop and activity grants");
 var codeKey = "";
 var server = new Server(config, () => {}, () => true, (key,_) => codeKey = key);
 await using var app = server.Build(0);
@@ -175,6 +188,15 @@ if (measure)
 {
     await RunCommand("""{"id":8,"action":"mix","value":0}""","\"reply\":8");
     if (args.Contains("--gpu")) await RunCommand("""{"id":9,"action":"gpu","value":1}""","\"reply\":9");
+    else if (args.Contains("--github"))
+    {
+        lock (server.Gate)
+        {
+            config.Activity = new(publicAccess,true);
+            server.ConfigureActivity();
+        }
+        await RunCommand("""{"id":9,"action":"activity","value":3}""","\"github\":[{\"name\":");
+    }
     var traceGpu = args.Contains("--trace-gpu");
     using var process = System.Diagnostics.Process.GetCurrentProcess();
     var cpu = process.TotalProcessorTime;
@@ -224,6 +246,11 @@ await RunCommand("""{"id":119,"action":"mixOptions"}""","Open Mixer first");
 await RunCommand("""{"id":120,"action":"mix","value":1}""","\"reply\":120");
 await RunCommand("""{"id":121,"action":"saveMix","name":"Stale","generation":-1}""","Output changed");
 await RunCommand(JsonSerializer.Serialize(new {id=122,action="appMute",app=speakers.Id,value=2}),"unavailable");
+if (measure && args.Contains("--github")) server.ConfigureActivity(stop:true);
+await RunCommand("""{"id":123,"action":"activity","value":1}""","\"github\":[]");
+await RunCommand("""{"id":124,"action":"activity","value":2}""","\"codex\":{\"enabled\":false");
+await RunCommand("""{"id":125,"action":"activity","value":4}""","unavailable");
+await RunCommand("""{"id":126,"action":"activity","value":0}""","\"reply\":126");
 server.Revoke();
 try { while (ws.State == WebSocketState.Open) await Read(); }
 catch(WebSocketException) {}

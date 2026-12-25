@@ -12,14 +12,19 @@ async function check() {
     const page = await browser.newPage({viewport:{width:1180,height:820}})
     const errors = []
     let everyday, gpuView
-    const gpuChanges = []
+    const gpuChanges = [], activity = []
     page.on('websocket', ws => ws.on('framesent', ({payload}) => {
       const cmd = JSON.parse(payload)
+      if (cmd.action === 'activity') activity.push(cmd)
       if (cmd.action === 'gpu') {
         gpuChanges.push(cmd.value)
         gpuView = cmd.value ? cmd.id : null
       }
     }))
+    async function expectActivity(value) {
+      for (let i=0;i<40 && activity.at(-1)?.value!==value;i++) await page.waitForTimeout(50)
+      assert.equal(activity.at(-1)?.value,value)
+    }
     async function expectGpu(value) {
       for (let i=0;i<30 && gpuChanges.at(-1)!==value;i++) await page.waitForTimeout(50)
       assert.equal(gpuChanges.at(-1),value)
@@ -39,6 +44,33 @@ async function check() {
     host.stdin.write('approve\n')
     await page.waitForSelector('#desk')
     assert.deepEqual(gpuChanges,[])
+    assert.deepEqual(activity,[])
+    await page.click('[data-page=activity]')
+    await expectActivity(3)
+    await page.waitForSelector('#github p:has-text("Choose repositories")')
+    await page.waitForSelector('#codex p:has-text("Enable Codex")')
+    const simulate = (view,fields)=>page.evaluate(async data=>{
+      const {update}=await import('/dashboard.js')
+      update(data)
+    },{view,...fields})
+    const view = activity.at(-1).id
+    const build = {status:'failure',detail:'Build · main',error:'GitHub unreachable',checked:1700000000}
+    const reviews = {status:'1 review request',count:1,detail:'#32'}
+    await simulate(view,{github:[{name:'sample/demo',build,reviews}],codex:{enabled:true,sessions:[
+      {alias:'1234ABCD',status:'Waiting for attention',at:1700000000000}
+    ]}})
+    await page.waitForSelector('#github article:has-text("Failure")')
+    assert.match(await page.textContent('#github'),/1 review request.*#32.*Stale/)
+    assert.match(await page.textContent('#codex'),/Waiting for attention/)
+    await simulate(view-1,{github:[]})
+    assert.equal(await page.locator('#github article').count(),1)
+    await page.click('#bell')
+    await expectActivity(0)
+    await page.keyboard.press('Escape')
+    await expectActivity(3)
+    await page.click('[data-page=deck]')
+    await expectActivity(0)
+    console.log('PASS Activity opt-in, reviews, stale builds, Codex attention and modal suspension')
     await page.click('[data-page=system]')
     await expectGpu(1)
     await page.waitForFunction(() => document.querySelector('#gpu0Value').textContent.includes('%') ||
@@ -127,10 +159,18 @@ async function check() {
     await page.click('button:text-is("Undo size or stack")')
     assert.equal(await page.inputValue('[aria-label="Second widget"]'),'')
     await page.selectOption('[aria-label="Second widget"]','gpu')
+    await page.click('.layout button:text-is("Memory")')
+    await page.selectOption('[aria-label="Second widget"]','codex')
     await page.selectOption('[aria-label="Add profile"]','Coding')
     await page.selectOption('[aria-label="Tile action"]','macro')
     await page.fill('[aria-label="Step value"]','10')
     await page.click('button:text-is("Save layout")')
+    await page.locator('[data-action=github]').scrollIntoViewIfNeeded()
+    await expectActivity(3)
+    await page.waitForSelector('[data-action=codex] small:text-is("Set up on PC")')
+    await page.click('[data-action=github]')
+    await page.waitForSelector('#activity')
+    await page.click('[data-page=deck]')
     await page.click('[data-action=macro]')
     await page.waitForSelector('#running')
     await suggest()
@@ -141,9 +181,13 @@ async function check() {
     await page.waitForSelector('.stack [data-action=gpu]')
     await expectGpu(1)
     await page.waitForFunction(() => !document.querySelector('.stack small').textContent.includes('Measuring'))
-    await page.click('.stack .flip')
+    await page.click('.stack[data-size=wide] .flip')
     await expectGpu(0)
     await page.waitForSelector('.stack [data-action=cpu]')
+    await page.click('.stack:has([data-action=ram]) .flip')
+    await expectActivity(2)
+    await page.click('.stack:has([data-action=codex]) .flip')
+    await expectActivity(0)
     await page.selectOption('#profiles','1')
     await suggest()
     assert.equal(await page.inputValue('#profiles'),'1')
@@ -163,9 +207,13 @@ async function check() {
     await page.waitForSelector('.stack[data-size=wide]')
     for (const [width,height] of [[1024,768],[820,1180],[390,844],[320,568]]) {
       await page.setViewportSize({width,height})
-      for (const tab of ['deck','system','mixer']) {
+      for (const tab of ['deck','system','mixer','activity']) {
         await page.click('[data-page='+tab+']')
         assert.equal(await page.evaluate(()=>document.body.scrollWidth>innerWidth),false,'overflow on '+tab+' '+width)
+        if (tab==='activity') {
+          await page.waitForSelector('#github p')
+          assert.ok(await page.locator('#activity').evaluate(el=>el.scrollWidth<=el.clientWidth),'activity at '+width)
+        }
         if (tab==='deck') assert.ok(await page.locator('#deck').evaluate(grid => {
           const rects=[...grid.children].map(tile=>tile.getBoundingClientRect())
           return grid.scrollWidth<=grid.clientWidth && rects.every((r,i)=>rects.slice(i+1).every(b=>

@@ -24,7 +24,7 @@ sealed partial class Settings
         if (profiles is not { Length: >= 1 and <= 12 }) return false;
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var ids = new HashSet<Guid>();
-        static bool Widget(string action) => action is "cpu" or "ram" or "gpu" or "music" or "bell" or "mixer";
+        static bool Widget(string action) => action is "cpu" or "ram" or "gpu" or "music" or "bell" or "mixer" or "github" or "codex";
         bool Approved(string? action) => action is "calculator" or "browser" or "downloads" ||
             (action != null && Catalog.ContainsKey(action));
 

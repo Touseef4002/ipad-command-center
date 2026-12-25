@@ -59,7 +59,7 @@ sealed class Pairing(Settings settings, Action persist, Func<DateTimeOffset> now
         if (!accepted) return "";
         pending = null;
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-        var previous = (settings.Device,settings.Sources,settings.Preview,settings.AllowWallpaper,settings.KeyboardApp,settings.FollowApps,settings.Switcher);
+        var previous = (settings.Device,settings.Sources,settings.Preview,settings.AllowWallpaper,settings.KeyboardApp,settings.FollowApps,settings.Switcher,settings.Activity);
         settings.Device = Digest(token);
         settings.Sources = [];
         settings.Preview = false;
@@ -67,10 +67,11 @@ sealed class Pairing(Settings settings, Action persist, Func<DateTimeOffset> now
         settings.FollowApps = [];
         settings.KeyboardApp = null;
         settings.Switcher = null;
+        settings.Activity = new();
         try { persist(); }
         catch
         {
-            (settings.Device,settings.Sources,settings.Preview,settings.AllowWallpaper,settings.KeyboardApp,settings.FollowApps,settings.Switcher) = previous;
+            (settings.Device,settings.Sources,settings.Preview,settings.AllowWallpaper,settings.KeyboardApp,settings.FollowApps,settings.Switcher,settings.Activity) = previous;
             throw;
         }
         return token;

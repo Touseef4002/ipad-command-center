@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state · M8 audio presets and playback outputs, pre-release
+## Current state · M9 GitHub and Codex activity, pre-release
 
 Baseline 2e7d31d includes the original PRD and both plan formats. M0 a20ba13 introduced the host and pairing. M1 ec8e325 added audio, metrics and notifications. M2 31008be added profiles, approved desktop actions and bounded routines. M3 adds app sessions and pins, startup, activity history and Windows packaging. See git log for the latest build. No public release or installation has been performed.
 
@@ -66,11 +66,20 @@ M7 was pushed as 5298a5b. Open **Mixer → Outputs & presets** on the iPad. The 
 - The 30.6-second loopback run with Mixer and GPU hidden used 0.296% total CPU, 94.8 MiB peak working set for the test host and client together, 78 incoming payload bytes/s and 1.01 ms p95 for 100 close-inbox acknowledgements. The JS and CSS total 20,305 bytes when individually gzipped in Node, including 1,794 bytes for the on-demand presets module. These are local measurements.
 - Updated the portable build and checked its asset hashes. MakeAppx validated unsigned 0.4.0.0. The published host served the new module and exited with its settings hash unchanged. Use Windows PowerShell 5.1 as the shortcuts do. A separate PowerShell 7.7 loopback host-header check failed. No live Tailscale configuration changes were made.
 
+## M9 · GitHub and Codex activity
+
+M8 was pushed as 9a52295. M9 adds the Activity tab, stackable read-only GitHub and Codex widgets and an updated Coding template. Saved profiles are unchanged. Open **Coding activity** in the Windows tray after pairing. Both providers are off by default. Follow README for setup. No user credentials, Codex configuration or live Tailscale settings were changed during development.
+
+- Release built with zero warnings or errors. The public Actions API check passed. This repository returned no runs during the check. Use `--activity` for isolated GitHub error, conditional request, cancellation, cooldown and recovery tests, plus hook merge, rollback, command invocation, same-user pipe, ordering and expiry tests. The installed Codex CLI 0.174.0 reported hooks enabled and exposed all five events in its app-server schema. The generated command delivered a simulated interrupt through the test build's pipe.
+- Edge checked opt-in guidance, synthetic failed builds, review requests, waiting for attention, stale frames, modal suspension, stack changes and responsive views through 320 px. Desktop, launcher, tray and silent audio regression checks also passed. The desktop shortcut targets the updated portable host. Asset hashes matched and MakeAppx validated unsigned 0.5.0.0. Windows PowerShell started the published host, fetched activity.js over loopback and shut it down. The settings and existing hooks file hashes remained unchanged.
+- With Activity hidden, the 31.0-second loopback run recorded 0.353% total CPU, 94.2 MiB peak working set, 64 incoming payload bytes/s and 0.94 ms p95 for 100 close-inbox acknowledgements. With the public repository and empty Codex receiver visible, the 30.5-second run recorded 0.379%, 100.4 MiB, 65 bytes/s and 0.81 ms p95. These combine the host and test client after initial sync, excluding GitHub HTTP traffic and active hook processes. JS and CSS total 22,297 bytes gzipped individually, including 1,425 bytes for the lazy Activity module.
+- Still verify authenticated review requests, private repository access and live local Codex turns after explicit PC opt-in and hook review. Measure hook cost during sustained tool use. A quiet session becomes unknown after five minutes. Check status and visibility on the physical iPad before release.
+
 ## Next work in order
 
 1. On the actual private HTTPS origin test QR pairing and revocation in iPad Safari and Home Screen mode. Prove Calculator, music and keyboard volume feedback. Test Wi-Fi loss, lock, wake, app focus and rapid commands. Verify no input reaches a wrong window. This is a release blocker.
 2. With explicit local consent test notification filtering, removal, privacy and permission revocation, plus multiple media sessions and headset replacement mid-drag. Test sign-in toggle, backup, signed install, upgrade and uninstall on a clean account.
-3. Measure the PRD timing, reliability, CPU and RAM gates with the actual iPad. Resolve failures before calling P0 released. Test the M7 System charts and a stacked GPU tile on the iPad. Continue P1 separately. M9 is GitHub and Codex activity, followed by optional local macro drafts. See sections 11 and 12 of the plan.
+3. Measure the PRD timing, reliability, CPU and RAM gates with the actual iPad. Resolve failures before calling P0 released. Test the M7 System charts and a stacked GPU tile on the iPad. Continue P1 separately. M10 is optional local macro drafts, subject to the user choosing to proceed. See sections 11 and 12 of the plan.
 
 ## Resume here
 

@@ -1,6 +1,9 @@
 import {send,$} from './app.js'
 
 const icons = {
+  activity:'M2 12h5l3-9 4 18 3-9h5',
+  github:'M6 8a3 3 0 1 1 0-6 3 3 0 0 1 0 6M6 22a3 3 0 1 1 0-6 3 3 0 0 1 0 6M18 8a3 3 0 1 1 0-6 3 3 0 0 1 0 6M6 8v8M18 8v1a4 4 0 0 1-4 4h-4a4 4 0 0 0-4 4',
+  codex:'M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18',
   timer:'M21 13a9 9 0 1 1-18 0 9 9 0 1 1 18 0M10 2h4m-2 6v5l3 2',
   wallpaper:'M3 4h18v16H3zM3 16l6-6 5 5 3-3 4 4M16 8h.1',
   deck:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
@@ -63,7 +66,7 @@ export function openPanel(id,title) {
   $('heading').textContent = title
   $('details').replaceChildren()
   if (!$('modal').open) $('modal').showModal()
-  syncGpu()
+  syncWidgets()
   return $('details')
 }
 $('close').onclick = () => $('modal').close()
@@ -71,7 +74,7 @@ $('modal').onclose = () => {
   if (dialog === 'inbox') send('inbox',{value:0})
   dialog = ''
   $('details').replaceChildren()
-  syncGpu()
+  syncWidgets()
 }
 function renderInbox() {
   if (dialog !== 'inbox') return
@@ -174,27 +177,42 @@ for (const s of document.querySelectorAll('.master')) {
 }
 
 let gpuView, adapters
-const visibleGpu = new Set()
-const gpuObserver = new IntersectionObserver(entries => {
+const visibleWidgets = new Set()
+const widgetObserver = new IntersectionObserver(entries => {
   for (const e of entries) {
-    if (e.isIntersecting && e.intersectionRatio > 0) visibleGpu.add(e.target)
-    else visibleGpu.delete(e.target)
+    if (e.isIntersecting && e.intersectionRatio > 0) visibleWidgets.add(e.target)
+    else visibleWidgets.delete(e.target)
   }
-  syncGpu()
+  syncWidgets()
 },{threshold:0.01})
 
-export function observeGpu() {
-  gpuObserver.disconnect()
-  gpuObserver.takeRecords()
-  visibleGpu.clear()
-  gpuObserver.observe($('graphics'))
-  for (const tile of document.querySelectorAll('[data-action=gpu]')) gpuObserver.observe(tile)
+export function observeWidgets() {
+  widgetObserver.disconnect()
+  widgetObserver.takeRecords()
+  visibleWidgets.clear()
+  for (const node of document.querySelectorAll('#graphics,#github,#codex,[data-action=gpu],[data-action=github],[data-action=codex]'))
+    widgetObserver.observe(node)
+  activity?.tiles()
   if (gpuView && adapters?.length === 0) gpuTile('–','GPU unavailable','')
   else if (gpuView) drawGpu(samples.at(-1)?.gpu)
 }
 
-function syncGpu() {
-  const visible = visibleGpu.size > 0 && !$('modal').open && !$('desk').hidden
+let activity, activityView, activityMask = 0
+function syncWidgets() {
+  let visible = false, mask = 0
+  if (!$('modal').open && !$('desk').hidden) {
+    for (const el of visibleWidgets) {
+      const key = el.dataset.action || el.id
+      if (key === 'github') mask |= 1
+      else if (key === 'codex') mask |= 2
+      else visible = true
+    }
+  }
+  if (mask !== activityMask) {
+    activityMask = mask
+    activityView = send('activity',{value:mask})
+    if (!mask && $('activity').hidden) activity?.clear()
+  }
   if (visible === !!gpuView) return
   const id = send('gpu',{value:Number(visible)})
   gpuView = visible ? id : null
@@ -358,8 +376,15 @@ function renderGroups(data) {
 export function update(data) {
   if (data.reply) desktop?.reply(data)
   if (data.reply || data.audio) mixes?.update(data)
+  if (activityView && activityMask && data.view === activityView) {
+    if (activity) activity.update(data)
+    else import('./activity.js').then(module => {
+      activity = module
+      if (activityMask && data.view === activityView) activity.update(data)
+    }).catch(()=>notice('Could not load activity'))
+  }
   timerUpdate(data)
-  if (data.synced) observeGpu()
+  if (data.synced) observeWidgets()
   if (data.synced && !$('mixer').hidden) send('mix',{value:1})
   if (data.groups) renderGroups(data)
   if (data.music) { music = data.music; renderMusic() }
@@ -388,8 +413,11 @@ export function reset() {
   $('modal').close()
   $('apps').replaceChildren()
   samples = []
-  gpuObserver.disconnect()
-  visibleGpu.clear()
+  widgetObserver.disconnect()
+  visibleWidgets.clear()
+  activityMask = 0
+  activityView = null
+  activity?.clear()
   gpuView = adapters = null
   gpuCards()
   clearTimer()

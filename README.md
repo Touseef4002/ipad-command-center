@@ -45,6 +45,15 @@ For a smaller view, choose **Edit → Add tile → Tile action → GPU activity*
 
 GPU sampling uses Windows DXCore once per second while a GPU widget is visible. It stops when you scroll away, cover the dashboard with a dialog, hide the widget or disconnect. No vendor utility is required. Older versions of Windows or drivers without engine timing support show **GPU monitoring unavailable**. Reopen the view after a driver or adapter change.
 
+## Coding activity
+
+Open **Activity** on the iPad or add **GitHub** and **Codex** widgets in **Edit**. Both appear in new Coding profiles. Existing profiles stay unchanged. After pairing, right-click the Windows tray icon and choose **Coding activity**. Each integration starts disabled.
+
+- **GitHub** accepts up to four `owner/repository` names, one per line. Try `Touseef4002/ipad-command-center` for public Actions status. **No runs** means GitHub returned no workflow runs. For private repositories or personal review requests, create a [fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) for just those repositories with **Actions** and **Pull requests** set to **Read-only**. Paste it in the PC dialog and save. The iPad shows each repository's latest workflow across branches, the number of requested reviews and up to five PR numbers. Clear the list and save to remove GitHub access.
+- **Codex** requires local [command hooks](https://developers.openai.com/codex/hooks/). Check **Share local Codex session status** and save, then review the new commands under **Settings → Hooks** in Codex or `/hooks` in the CLI. Start a new local turn. The iPad shows only a short session alias, status and time. **Unknown** means there has been no recent signal. A long quiet operation can still be running. Uncheck sharing and save before moving the portable folder to remove this installation's commands.
+
+Saving reconnects the dashboard. GitHub requests stop when its panel and tiles are hidden. Polling starts at one minute and slows for anonymous multi-repository access, failures or rate limits. Stale results show the previous check time. Codex background hooks can run whenever your local Codex session produces a matching event, even with Command Center closed. Replacing the paired browser clears both sharing grants. If commands remain after re-pairing, use **Remove leftover Command Center hooks on save** in the tray.
+
 ## Profiles and routines
 
 In the tray, open **Approved actions** to add an executable and optional project folder, a folder, an HTTPS destination, or an application-specific shortcut. Only approve trusted software. The built-in Browser tile opens Bing and Downloads uses the Windows known folder.
@@ -78,11 +87,14 @@ dotnet build tests -c Release
 dotnet run --project tests -c Release -- --probe --tray --measure
 dotnet run --project tests -c Release -- --measure --gpu
 dotnet run --project tests -c Release -- --audio
+dotnet run --project tests -c Release -- --activity
 dotnet publish host -c Release -r win-x64 --self-contained false -o artifacts/portable
 ./packaging/Build.ps1
 ```
 
 The optional audio check plays silence and adjusts only the test application's audio session, then restores it. The tray check briefly binds the normal loopback port. Close any existing host first. The measurement option samples the in-process server and test client for about 30 seconds. It does not certify real iPad performance.
+
+The activity checks use simulated GitHub responses, temporary Codex configuration and isolated pipes. Add `--github` for a live, anonymous GET against this repository's public Actions endpoint. Compare `--measure` with `--measure --github` for idle costs with the Activity view hidden and visible. The visible test also starts an empty Codex receiver in the test build without installing hooks.
 
 For browser checks, install Node 22+ and Edge. After building tests, run:
 
@@ -111,7 +123,7 @@ Run `dotnet run -c Release --project tests -- --desktop` to test the protocol an
 
 After pairing, open **Automatic profiles** in the PC tray. Select a profile, choose the app executable and save the mappings. Focus an approved app for 750 ms to switch decks. Choosing a profile manually pins it for the current connection. Tap **Pinned** to follow apps again. Pairing a new browser clears the mappings.
 
-In **Edit**, pick a tile and choose its size. CPU, memory, GPU activity, notifications, music and mixer widgets can share a slot. Tap **1/2** or **2/2** to change the visible widget. The editor previews the grid. Undo the latest size or stack change on that tile, or cancel to discard the entire draft. Save to keep the layout.
+In **Edit**, pick a tile and choose its size. CPU, memory, GPU activity, GitHub, Codex, notifications, music and mixer widgets can share a slot. Tap **1/2** or **2/2** to change the visible widget. The editor previews the grid. Undo the latest size or stack change on that tile, or cancel to discard the entire draft. Save to keep the layout.
 
 ## Timers
 

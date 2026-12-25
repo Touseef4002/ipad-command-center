@@ -37,6 +37,8 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
         {
             Pause(paused);
             settings.Device = null;
+            settings.Activity = new();
+            ConfigureActivity(stop:true);
             if (origin != null) settings.Origin = origin;
             save();
         }
@@ -99,6 +101,7 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
                 if (token == null) return Results.StatusCode(410);
                 if (token.Length == 0) return Results.StatusCode(202);
                 current?.Stop();
+                ConfigureActivity(stop:true);
                 ctx.Response.Cookies.Append("controller", token, new CookieOptions {
                     HttpOnly = true, Secure = settings.Origin != Local, SameSite = SameSiteMode.Strict,
                     MaxAge = TimeSpan.FromDays(180), Path = "/"
@@ -156,6 +159,7 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
         public void Stop() => stop.Cancel();
         public void Dispose()
         {
+            polling?.Dispose();
             mixer?.Dispose();
             inbox?.Dispose();
             music?.Dispose();
@@ -243,6 +247,7 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
                 lock (host.Gate)
                 {
                     if (!Enabled) return;
+                    UpdateCodex();
                     mixer?.Refresh();
                     if (mixer?.Visible == true)
                     {
@@ -316,6 +321,9 @@ sealed partial class Server(Settings settings, Action save, Func<bool> unlocked,
                         break;
                     case "volume" or "mute" when mixer != null:
                         mixer.Set(cmd.Generation,cmd.Value,cmd.Action == "mute");
+                        break;
+                    case "activity" when cmd.Value is >=0 and <=3:
+                        Activity(cmd);
                         break;
                     case "gpu" when cmd.Value is 0 or 1:
                         gpuView = cmd.Value == 1 ? cmd.Id : 0;

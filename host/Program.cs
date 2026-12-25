@@ -17,8 +17,14 @@ static class Program
     }
 
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
+        if (args is ["--codex-event"])
+        {
+            CodexFeed.Forward(CodexFeed.PipeName,Console.OpenStandardInput());
+            Console.Write("{}");
+            return;
+        }
         using var mutex = new Mutex(true, @"Local\iPadCommandCenter", out var first);
         if (!first) return;
         ApplicationConfiguration.Initialize();
@@ -55,6 +61,7 @@ sealed partial class Tray : ApplicationContext
             (key, code) => ui.BeginInvoke(() => Confirm(key, code)));
         settle.Tick += FocusSettled;
         server.ViewerChanged += WatchForeground;
+        server.ConfigureActivity();
         app = server.Build();
         app.StartAsync().GetAwaiter().GetResult();
         var menu = new ContextMenuStrip();
@@ -63,6 +70,7 @@ sealed partial class Tray : ApplicationContext
         menu.Items.Add("Approved actions", null, (_,_) => Catalog());
         menu.Items.Add("Automatic profiles", null, (_,_) => AutomaticProfiles());
         menu.Items.Add("Audio outputs", null, (_,_) => AudioOutputs());
+        menu.Items.Add("Coding activity", null, (_,_) => ActivitySettingsDialog());
         menu.Items.Add("Notifications", null, (_,_) => Notifications());
         menu.Items.Add("Wallpaper and keyboard", null, (_,_) => DesktopControls());
         var pause = new ToolStripMenuItem("Pause controls");
@@ -183,6 +191,7 @@ sealed partial class Tray : ApplicationContext
         Unwatch();
         settle.Dispose();
         server.Pause(true);
+        server.ConfigureActivity(stop:true);
         icon.Visible = false;
         icon.Dispose();
         app.DisposeAsync().AsTask().GetAwaiter().GetResult();

@@ -32,6 +32,7 @@
     <button data-page="deck">Deck</button>
     <button data-page="mixer">Mixer</button>
     <button data-page="system">System</button>
+    <button data-page="activity">Activity</button>
     <button id="edit" aria-label="Edit profiles">Edit</button>
   </nav>
   <section id="deck" aria-label="Deck"></section>
@@ -45,6 +46,10 @@
     <div id="apps"></div>
   </section>
   <section id="system" hidden></section>
+  <section id="activity" aria-label="Coding activity" hidden>
+    <div class="panel" id="github"><h2>GitHub</h2><div role="status"><p>Checking…</p></div></div>
+    <div class="panel" id="codex"><h2>Codex</h2><div role="status"><p>Checking…</p></div></div>
+  </section>
   <footer>
     <button id="track"><span id="art"></span><span><b id="title">No active player</b><small id="artist"></small></span></button>
     <div class="transport"><button id="previous" class="square" aria-label="Previous"></button><button id="play" class="square primary"></button><button id="next" class="square" aria-label="Next"></button></div>
